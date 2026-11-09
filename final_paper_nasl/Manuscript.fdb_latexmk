@@ -1,6 +1,7 @@
 # Fdb version 4
-["pdflatex"] 1789065984.79149 "Manuscript.tex" "Manuscript.pdf" "Manuscript" 1789065986.08757 0
+["pdflatex"] 1789190896.7863 "/home/elixpo/LG-CISH/final_paper_nasl/Manuscript.tex" "Manuscript.pdf" "Manuscript" 1789190898.20623 0
   "/etc/texmf/web2c/texmf.cnf" 1779814895.98299 475 c0e671620eb5563b2130f56340a5fde8 ""
+  "/home/elixpo/LG-CISH/final_paper_nasl/Manuscript.tex" 1789190896.18888 120463 c21b2efd60d8da89c36b69c395dfff31 ""
   "/usr/share/texlive/texmf-dist/fonts/enc/dvips/base/8r.enc" 1165713224 4850 80dc9bab7f31fb78a000ccfed0e27cab ""
   "/usr/share/texlive/texmf-dist/fonts/map/fontname/texfonts.map" 1577235249 3524 cb3e574dea2d1052e39280babc910dc8 ""
   "/usr/share/texlive/texmf-dist/fonts/tfm/adobe/helvetic/phvb7t.tfm" 1136768653 2240 eb56c13537f4d8a0bd3fafc25572b1bd ""
@@ -225,8 +226,8 @@
   "/usr/share/texmf/web2c/texmf.cnf" 1769369718 41603 27f93b3067076450172040dcd57ca8b3 ""
   "/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map" 1779814904 5381040 3ad00d6fedfb7e3ff779703e5842481b ""
   "/var/lib/texmf/web2c/pdftex/pdflatex.fmt" 1779817899 2236302 1aa159a4603423555dbe196898fc761d ""
-  "Manuscript.aux" 1789065985.98714 32849 2397ebc608efae1d77c7d5ae26b72c7f "pdflatex"
-  "Manuscript.tex" 1789065980.05416 120463 c21b2efd60d8da89c36b69c395dfff31 ""
+  "Manuscript.aux" 1789190898.10187 32849 2397ebc608efae1d77c7d5ae26b72c7f "pdflatex"
+  "Manuscript.tex" 1789190896.18888 120463 c21b2efd60d8da89c36b69c395dfff31 ""
   "fig_4_7_accuracy_payload.png" 1786525502.32803 58520 0cf94a0f44c8924dc88dbda3e5ebb21f ""
   "fig_4_7_detection.png" 1786525502.32833 39096 536d24a2e43b86b02f99d9bbb73e0d26 ""
   "fig_4_7_psnr_bpp.png" 1786525502.31803 56334 4e16b9b756166c2168278aa4ee93733b ""
