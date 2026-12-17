@@ -1,0 +1,28 @@
+% Auto-derived from paper/lgcish_academic.tex. Headings promoted one level for the report.
+Embedding-based image steganography perturbs cover pixels and is therefore
+detectable by modern statistical and CNN steganalysers. We present LG-CISH,
+a fully \emph{lossless} \emph{coverless} scheme that hides a secret message in a
+sequence of \emph{unmodified} natural images: the identity and order of the images
+carry the data. LG-CISH combines two ideas. First, each codebook image is
+represented by a normalised CLIP embedding, so recovery is a robust semantic
+nearest-neighbour lookup that survives JPEG, resizing, noise, and aggressive
+cropping---unlike perceptual hashing. Second, base-$N$ positional coding treats
+the encrypted, integrity-protected payload as a single integer written in radix
+$N$, giving the information-theoretic $\log_2 N$ bits per image. A thin
+zlib/AES-256/CRC-32 layer adds compression, confidentiality, and tamper
+detection, and two optional cover-shaping layers---a distinct-image
+\emph{permutation} mode and an LLM-guided \emph{alias} layer---reshape the cover
+without altering the encoded bits. On a 40-image codebook drawn from the UCID,
+Kodak, and USC-SIPI benchmark suites ($5.322$ bits/image), LG-CISH achieves
+bit-exact reconstruction (BER $=0$), $100\%$ accuracy across twenty-one channel
+attacks (JPEG down to quality~20, noise, downscaling to $25\%$, centre-cropping to
+$60\%$, and WebP conversion), chance-level steganalysis detectability ($47.5\%$
+vs.\ $97.5\%$ for LSB), and a statistically significant geometric-robustness
+advantage over perceptual hashing (paired Wilcoxon signed-rank,
+$p=7.8\times10^{-3}$). We further quantify cover plausibility with an LLM judge,
+and analyse the capacity/undetectability and theme/plausibility trade-offs and the
+database-bound capacity limit of the coverless paradigm.
+
+
+\noindent\textbf{Keywords:} coverless steganography; information hiding; CLIP;
+semantic hashing; base-$N$ coding; robustness; steganalysis resistance.

@@ -1,0 +1,376 @@
+% ===================================================================
+%  LG-CISH -- B.Tech Major Project-I Report (YCS 7201), JIS University
+%  Layout reproduces "Project Report Format-1.docx":
+%    * US Letter, single-line page border (24pt from edge; 31pt on the left)
+%    * Front matter: roman page numbers, centred footer,
+%      margins T 0.69in / R 0.82in / L 1in
+%    * Main matter: arabic numbering from 1 (Abstract), no number on the
+%      Abstract page, margins T 2cm / R 1.59cm / B 2.25cm / L 2cm
+%    * Cover / certificate in Times New Roman, Contents / Acknowledgement /
+%      lists in Calibri (Carlito is metric-compatible with Calibri)
+%  Content is derived from paper/lgcish_academic.tex (see chapters/).
+%  Build:  latexmk -pdf report.tex      (or pdflatex x3)
+% ===================================================================
+\documentclass[12pt,oneside]{report}
+
+% ---------------- page geometry (front matter values) ----------------
+\usepackage[letterpaper,
+  top=0.69in, bottom=0.95in, left=1in, right=0.82in,
+  headheight=0pt, headsep=0pt, footskip=0.42in]{geometry}
+
+% ---------------- fonts ----------------
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amsthm,mathtools}
+\usepackage{newtxtext}            % Times New Roman
+\usepackage{newtxmath}
+\usepackage[lining,tabular]{carlito}  % Calibri (metric-compatible), used only where the format uses it
+\newcommand{\calibri}{\fontfamily{Crlt-TLF}\selectfont}
+\newcommand{\fsize}[1]{\fontsize{#1}{1.15\dimexpr#1pt\relax}\selectfont}
+
+% ---------------- packages used by the paper body ----------------
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{xcolor}
+\usepackage{caption}
+\usepackage{etoolbox}
+\usepackage{ragged2e}
+\usepackage{titlesec}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,calc,fit,shapes.geometric,backgrounds}
+\usepackage{longtable,array}
+\usepackage{eso-pic}
+\usepackage{fancyhdr}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xurl}
+\usepackage[section]{placeins}
+
+\graphicspath{{figures/}}
+
+% ---------------- page border (Word: single, 1/2 pt, offset from page) ----------------
+\AddToShipoutPictureBG{%
+  \AtPageLowerLeft{%
+    \begin{tikzpicture}[x=1pt,y=1pt]
+      \useasboundingbox (0,0) rectangle (1,1);
+      \draw[line width=0.5pt]
+        (31pt,24pt) rectangle ($(\paperwidth,\paperheight)-(24pt,24pt)$);
+    \end{tikzpicture}}}
+
+% ---------------- page style: centred page number, no header ----------------
+\pagestyle{fancy}
+\fancyhf{}
+\fancyfoot[C]{\fsize{10}\thepage}
+\renewcommand{\headrulewidth}{0pt}
+\fancypagestyle{plain}{\fancyhf{}\fancyfoot[C]{\fsize{10}\thepage}%
+  \renewcommand{\headrulewidth}{0pt}}
+
+% ---------------- numbering: continuous, as in the format's lists ----------------
+\counterwithout{figure}{chapter}
+\counterwithout{table}{chapter}
+\counterwithout{equation}{chapter}
+\setcounter{secnumdepth}{3}
+\setcounter{tocdepth}{1}
+
+% ---------------- headings ----------------
+% Front-matter style heading: bold, underlined, upper case, centred.
+\newcommand{\fmheading}[2][16]{%
+  \begin{center}{\fsize{#1}\bfseries\underline{#2}}\end{center}}
+
+\titleformat{\chapter}[display]
+  {\normalfont\bfseries\centering}
+  {\fsize{14}\MakeUppercase{\chaptertitlename}~\thechapter}
+  {6pt}
+  {\fsize{16}\MakeUppercase}
+\titleformat{name=\chapter,numberless}[display]
+  {\normalfont\bfseries\centering}{}{0pt}
+  {\fsize{16}\underline}
+\titlespacing*{\chapter}{0pt}{0pt}{20pt}
+\titleformat{\section}
+  {\normalfont\fsize{14}\bfseries\raggedright}{\thesection}{1em}{}
+\titleformat{\subsection}
+  {\normalfont\fsize{12}\bfseries\raggedright}{\thesubsection}{1em}{}
+\titleformat{\subsubsection}
+  {\normalfont\fsize{12}\bfseries\itshape\raggedright}{\thesubsubsection}{1em}{}
+\titleformat{\paragraph}[runin]
+  {\normalfont\normalsize\bfseries}{\theparagraph}{1em}{}
+\titlespacing*{\section}{0pt}{14pt}{6pt}
+\titlespacing*{\subsection}{0pt}{12pt}{4pt}
+
+% ---------------- paper-body conventions (from paper/lgcish_academic.tex) ----------------
+\captionsetup{font=small,labelfont=bf,justification=centering,singlelinecheck=false}
+\AtBeginEnvironment{table}{\centering}
+\AtBeginEnvironment{figure}{\centering}
+
+\theoremstyle{definition}
+\newtheorem{definition}{Definition}[chapter]
+\newtheorem{assumption}{Assumption}[chapter]
+\newtheorem{proposition}{Proposition}[chapter]
+
+\floatstyle{ruled}
+\newfloat{algorithm}{tbp}{loa}
+\floatname{algorithm}{Algorithm}
+\newcounter{algln}
+\newenvironment{pseudo}{%
+  \begin{list}{\footnotesize\arabic{algln}:}{%
+    \usecounter{algln}%
+    \setlength{\leftmargin}{2.4em}\setlength{\labelwidth}{1.7em}%
+    \setlength{\labelsep}{0.4em}\setlength{\itemsep}{1.5pt}%
+    \setlength{\parsep}{0pt}\setlength{\topsep}{3pt}\small}%
+}{\end{list}}
+\newcommand{\kw}[1]{\textbf{#1}}
+\newcommand{\Ind}{\hspace*{1.3em}}
+\newcommand{\Indd}{\hspace*{2.6em}}
+\newcommand{\Cmt}[1]{\hfill{\footnotesize$\triangleright$\,\textit{#1}}}
+\newcommand{\concat}{\,\Vert\,}
+\newcommand{\Eqn}[1]{Equation~\eqref{#1}}
+\newcommand{\Eqns}[2]{Equations~\eqref{#1}--\eqref{#2}}
+\newcommand{\Fig}[1]{Figure~\ref{#1}}
+\newcommand{\Tab}[1]{Table~\ref{#1}}
+
+% ---------------- report metadata ----------------
+\newcommand{\ReportTitle}{LG-CISH: Lossless Language-Guided Coverless Image
+  Steganography via CLIP Semantic Hashing and Base-N Positional Coding}
+\newcommand{\Dept}{Department of Computer Science and Engineering}
+\newcommand{\Addr}{81, Nilgunj Road, Agarpara, Kolkata-700109}
+\newcommand{\Logo}[1][0.846in]{\includegraphics[width=#1,height=0.771in]{jis_logo.jpeg}}
+
+% Student block used on the cover and the acknowledgement page.
+\newcommand{\student}[3]{%  name, roll, JISU ID
+  {\fsize{14}\bfseries #1}\\[1pt]
+  {\fsize{10.5}Roll No: #2}\\
+  {\fsize{10.5}JISU ID: #3}}
+% Two equal halves, each centred (side-by-side name / signature blocks).
+\newcommand{\halves}[2]{\par\noindent
+  \begin{minipage}[t]{0.5\linewidth}\centering #1\end{minipage}%
+  \begin{minipage}[t]{0.5\linewidth}\centering #2\end{minipage}\par}
+% Signature block: a rule above the name.
+\newcommand{\signature}[2][2.6in]{%
+  \rule{#1}{0.6pt}\\[2pt]#2}
+
+% ---------------- List of figures / tables as the bordered tables of the format ----------------
+% The .lof/.lot entries are collected and typeset as rows of a ruled longtable
+% (Sl. No. | Title | Page No.), exactly like the Word template.
+\makeatletter
+\newtoks\lg@rows
+\def\lg@split\numberline#1#2\@nil#3{%
+  \textbf{\lg@kind~#1} & #2 & \textbf{#3}\\ \hline}
+\newcommand{\lg@row}[2]{\lg@split#1\@nil{#2}}
+\newcommand{\lg@collect}[1]{% #1 = lof | lot
+  \global\lg@rows{}%
+  \begingroup
+    \let\addvspace\@gobble
+    \def\contentsline##1##2##3##4{%
+      \global\lg@rows\expandafter{\the\lg@rows\lg@row{##2}{##3}}}%
+    \@starttoc{#1}%
+  \endgroup}
+% #1 lof|lot, #2 Figure|Table, #3 header title, #4-#6 column widths, #7 page-col alignment
+\newcommand{\lg@list}[7]{%
+  \lg@collect{#1}%
+  \begingroup
+  \calibri\fsize{10.5}%
+  \def\lg@kind{#2}%
+  \setlength{\tabcolsep}{5.4pt}%
+  \renewcommand{\arraystretch}{1.05}%
+  \setlength{\LTpre}{0pt}\setlength{\LTpost}{0pt}%
+  \begin{longtable}{|>{\raggedright\arraybackslash}p{#4}|%
+                     >{\raggedright\arraybackslash}p{#5}|%
+                     >{#7\arraybackslash}p{#6}|}
+    \hline
+    \textbf{Sl. No.} & \textbf{#3} & \textbf{Page No.}\\ \hline
+    \endhead
+    \the\lg@rows
+  \end{longtable}
+  \endgroup}
+\makeatother
+
+% ===================================================================
+\begin{document}
+\pagenumbering{roman}
+\linespread{1}\selectfont
+
+% =========================== COVER PAGE ============================
+\begin{center}
+\fontsize{10.5}{12.6}\selectfont
+{\fsize{16}A Project Report}\\[6pt]
+{\fsize{16}on}\\[10pt]
+{\fsize{22}\bfseries
+LG-CISH: Lossless Language-Guided Coverless Image Steganography via CLIP Semantic
+Hashing and Base-N Positional Coding\par}
+\vspace{22pt}
+{\bfseries\itshape Submitted By}\par
+\vspace{10pt}
+\halves{\student{Shreya Dutta}{23CS2041034}{JISU/2023/0679}}
+       {\student{Piyali Sarkar}{23CS2041019}{JISU/2023/1799}}
+\vspace{12pt}
+\halves{\student{Soumyashree Biswas}{23CS2041036}{JISU/2023/1036}}
+       {\student{Harsh Raj}{23CS2041017}{JISU/2023/0930}}
+\vspace{20pt}
+{\bfseries Subject: Major Project-I (YCS 7201)}\par
+\vspace{8pt}
+{\bfseries\itshape Bachelor of Technology in Computer Science and Engineering,
+4\textsuperscript{th} Year, 7\textsuperscript{th} Semester}\par
+\vspace{18pt}
+{\bfseries\itshape Under the supervision of}\par
+\vspace{6pt}
+{\fsize{16}\bfseries Dr. Abhrendu Bhattacharya}\\
+{\itshape Assistant Professor}\\
+\Dept\\
+JIS University, Agarpara, Kolkata, West Bengal\par
+\vspace{18pt}
+{\itshape In partial fulfillment for the award of the degree\\ of\\ Bachelor of Technology}\par
+\vspace{14pt}
+\Logo\par
+\vspace{6pt}
+\Dept\\
+\Addr\par
+\vspace{14pt}
+{\fsize{14}\bfseries December 2026}
+\end{center}
+\clearpage
+
+% ======================= BONAFIDE CERTIFICATE ======================
+\begin{center}
+\fontsize{10.5}{12.6}\selectfont
+\Logo\par
+\vspace{6pt}
+{\bfseries \Dept}\par\vspace{12pt}
+{\bfseries \Addr}\par
+\vspace{30pt}
+{\fsize{14}\bfseries BONAFIDE CERTIFICATE}\par
+\vspace{18pt}
+\end{center}
+{\fsize{12}\justifying\noindent
+Certified that this major project report ``\textbf{\ReportTitle}'' is the bonafide
+work of\par}
+\vspace{10pt}
+\begin{center}
+\newcommand{\certname}[2]{{\fsize{14}\bfseries #1}\\{\fsize{12}\itshape (#2)}\\[6pt]}
+\certname{Shreya Dutta}{Roll no: 23CS2041034, JISU ID: JISU/2023/0679}
+\certname{Piyali Sarkar}{Roll no: 23CS2041019, JISU ID: JISU/2023/1799}
+\certname{Soumyashree Biswas}{Roll no: 23CS2041036, JISU ID: JISU/2023/1036}
+\certname{Harsh Raj}{Roll no: 23CS2041017, JISU ID: JISU/2023/0930}
+\end{center}
+\vspace{16pt}
+{\fsize{12}\noindent who carried out the project work under my supervision.\par}
+\vspace{60pt}
+{\fsize{12}%
+\halves{\parbox[t]{2.7in}{\centering
+          \signature{{\fsize{14}\bfseries Prof. Sandip Roy}}\\
+          {\bfseries\itshape Professor \& HOD}\\ \Dept\\ JIS University}}
+       {\parbox[t]{2.7in}{\centering
+          \signature{{\fsize{14}\bfseries Dr. Abhrendu Bhattacharya}}\\
+          {\bfseries\itshape Assistant Professor}\\ \Dept\\ JIS University}}}
+\clearpage
+
+% ============================ CONTENT ==============================
+\vspace*{36pt}
+\fmheading{CONTENT}
+\vspace{40pt}
+\begingroup
+\calibri\fsize{14}
+\setlength{\tabcolsep}{5.4pt}
+\newcommand{\crow}[4]{% sl.no, item, label, pageref-or-text
+  \rule[-0.28cm]{0pt}{0.8cm}\textbf{#1} & \textbf{\hyperref[#3]{#2}} & #4 \\ \hline}
+\noindent
+\begin{tabular}{|>{\raggedright\arraybackslash}p{0.93in}|%
+                >{\raggedright\arraybackslash}p{4.97in}|%
+                >{\centering\arraybackslash}p{0.55in}|}
+\hline
+\rule[-0.28cm]{0pt}{0.8cm}\textbf{Sl. No.} & \textbf{Item} & \textbf{Page No.}\\ \hline
+\crow{}{Acknowledgement}{page:ack}{\fsize{10.5}\pageref{page:ack}}
+\crow{}{List of Figures}{page:lof}{\fsize{10.5}\pageref{page:lof}}
+\crow{}{List of Tables}{page:lot}{\fsize{10.5}\pageref{page:lot}}
+\crow{}{Abstract}{page:abstract}{\fsize{10.5}\pageref{page:abstract}}
+\crow{Chapter 1}{Introduction}{sec:intro}{\fsize{10.5}\bfseries\pageref{sec:intro}}
+\crow{Chapter 2}{Literature Review}{sec:related}{\fsize{10.5}\bfseries\pageref{sec:related}}
+\crow{Chapter 3}{Proposed Methodology}{sec:method}{\fsize{10.5}\bfseries\pageref{sec:method}}
+\crow{Chapter 4}{Result Analysis}{sec:results}{\fsize{10.5}\bfseries\pageref{sec:results}}
+\crow{Chapter 5}{Conclusion}{sec:conclusion}{\fsize{10.5}\bfseries\pageref{sec:conclusion}}
+\crow{\fsize{12}Chapter 5.1}{Future Scope}{sec:future}{\fsize{10.5}\bfseries\pageref{sec:future}}
+\crow{}{References}{page:references}{\fsize{10.5}\bfseries\pageref{page:references}}
+\end{tabular}
+\endgroup
+\clearpage
+
+% ========================= ACKNOWLEDGEMENT =========================
+\phantomsection\label{page:ack}
+\vspace*{48pt}
+\fmheading{ACKNOWLEDGEMENT}
+\vspace{24pt}
+{\calibri\fsize{12}\justifying\setlength{\parindent}{0pt}\setlength{\parskip}{12pt}
+We would like to express our sincere gratitude to our supervisor \textbf{Dr. Abhrendu
+Bhattacharya, \textit{Assistant Professor, Department of Computer Science and
+Engineering}} of \textbf{\textit{JIS University, Agarpara, Kolkata, West Bengal}} for
+his guidance, encouragement, enduring patience and constant support. We are grateful
+for his attention and valuable suggestions regarding our B.Tech. major project.
+
+We are also grateful to the \textbf{\textit{Head of the Department and Professor of JIS
+University, Prof. Sandip Roy}} and the other faculty members of the Department of
+Computer Science and Engineering for their enormous support.
+
+We are indebted to all our friends \& family members for their constant encouragement
+and moral support throughout the entire period of developing this project and
+preparation of this report.\par}
+\vspace{56pt}
+\begin{center}
+\fontsize{10.5}{12.6}\selectfont
+\halves{\signature[2.1in]{\student{Shreya Dutta}{23CS2041034}{JISU/2023/0679}}}
+       {\signature[2.1in]{\student{Piyali Sarkar}{23CS2041019}{JISU/2023/1799}}}
+\vspace{56pt}
+\halves{\signature[2.1in]{\student{Soumyashree Biswas}{23CS2041036}{JISU/2023/1036}}}
+       {\signature[2.1in]{\student{Harsh Raj}{23CS2041017}{JISU/2023/0930}}}
+\vspace{28pt}
+{\fsize{12}B-Tech in Computer Science and Engineering,\\
+4\textsuperscript{th} Year, 7\textsuperscript{th} Semester\\
+JIS University}
+\end{center}
+\clearpage
+
+% ========================= LIST OF FIGURES =========================
+\phantomsection\label{page:lof}
+\vspace*{36pt}
+{\calibri\fmheading[14]{LIST OF FIGURES}}
+\vspace{24pt}
+\makeatletter
+\lg@list{lof}{Figure}{Title of the Figure}{0.835in}{4.965in}{0.441in}{\raggedleft}
+\makeatother
+\clearpage
+
+% ========================= LIST OF TABLES ==========================
+\phantomsection\label{page:lot}
+\vspace*{36pt}
+{\calibri\fmheading[14]{LIST OF TABLES}}
+\vspace{24pt}
+\makeatletter
+\lg@list{lot}{Table}{Title of the table}{0.737in}{5.46in}{0.342in}{\raggedright}
+\makeatother
+\clearpage
+
+% =========================== MAIN MATTER ===========================
+\newgeometry{top=2cm, bottom=2.25cm, left=2cm, right=1.59cm,
+  headheight=0pt, headsep=0pt, footskip=1.05cm}
+\pagenumbering{arabic}
+\setcounter{table}{0}   % the front-matter longtables step this counter
+\linespread{1.1}\selectfont
+\justifying
+
+% ----- Abstract (page 1; no number printed, as in the format) -----
+\chapter*{ABSTRACT}
+\thispagestyle{empty}
+\phantomsection\label{page:abstract}
+\input{chapters/abstract}
+
+\input{chapters/ch1_introduction}
+\input{chapters/ch2_literature_review}
+\input{chapters/ch3_methodology}
+\input{chapters/ch4_results}
+\input{chapters/ch5_conclusion}
+
+% ----- References -----
+\renewcommand{\bibname}{REFERENCES}
+\begingroup
+\fontsize{12}{14.4}\selectfont
+\input{chapters/references}
+\endgroup
+
+\end{document}

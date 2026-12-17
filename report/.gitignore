@@ -1,0 +1,10 @@
+*.aux
+*.log
+*.out
+*.lof
+*.lot
+*.loa
+*.toc
+*.fls
+*.fdb_latexmk
+*.synctex.gz

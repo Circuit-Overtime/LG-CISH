@@ -1,0 +1,332 @@
+% Auto-derived from paper/lgcish_academic.tex. Headings promoted one level for the report.
+\chapter{Proposed Methodology}\label{sec:method}
+% ###################################################################
+\section{Architecture Model}\label{sec:architecture}
+The proposed method is a lossless, coverless pipeline in which a secret message is
+carried by an ordered sequence of unmodified codebook images. The sender and the
+receiver are assumed to share, offline, three artefacts: an image database, the
+CLIP image encoder, and the resulting codebook that assigns a unique index to each
+database image. On the sender side the message is first compressed, integrity
+tagged, and optionally encrypted, then converted into a sequence of codebook
+indices by one of two lossless codes, and finally emitted as the corresponding
+images. The images traverse an arbitrary lossy channel. On the receiver side each
+received image is embedded with CLIP and matched to the nearest codebook entry to
+recover its index, after which the coding and cryptographic steps are inverted to
+reconstruct the message exactly. This Architecture Model is illustrated in
+\Fig{fig:flow} and is referred to throughout the encoding, decoding, and evaluation
+stages. Each component is developed in turn in the following subsections.
+
+The architecture is organised around a deliberate separation of concerns, each
+concern being handled by a distinct stage so that the stages can be reasoned about
+and modified independently. \emph{Confidentiality and integrity} are handled first,
+by the cryptographic frame of \S\ref{sec:crypto}, so that everything downstream
+operates on an opaque, integrity-protected byte string and the coding layer need
+know nothing about the message semantics. \emph{Capacity and cover plausibility}
+are handled next, by the choice between the two coding channels of
+\S\ref{sec:channels}, which converts the byte string into indices at a controllable
+rate and with an optional no-repeat guarantee. \emph{Undetectability} is inherited
+for free from the coverless principle, because the emitted objects are unmodified
+database images. Finally, \emph{reliability} is delegated entirely to the semantic
+feature map at decode time, so that the sender performs no neural computation at all
+and the burden of channel robustness falls on a single, well-understood component.
+
+The ordering of the pipeline is not arbitrary. Compression is applied before
+encryption because encrypted data is effectively incompressible, so any compression
+must precede the cipher; the integrity tag is computed over the compressed payload
+so that a corruption anywhere in transit is caught before decompression is
+attempted; and the positional coding is applied last, on the fully framed bytes, so
+that it is agnostic to whether encryption was used. This layered discipline is what
+allows the losslessness argument of Proposition~\ref{prop:lossless} to be stated as
+a simple composition of invertible stages.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  font=\footnotesize,
+  stage/.style={rounded corners=2pt, draw=black!55, minimum height=0.8cm,
+                text width=3.1cm, align=center, inner sep=3pt},
+  enc/.style={stage, fill=blue!8}, cod/.style={stage, fill=green!10},
+  chan/.style={stage, fill=red!9}, dec/.style={stage, fill=yellow!16},
+  arr/.style={-{Latex[length=1.8mm]}, line width=0.6pt},
+  node distance=0.55cm]
+  % encoder column
+  \node[enc] (m) {Secret message $m$};
+  \node[enc, below=of m] (wrap) {Compress $+$ CRC-32 $+$ AES (\S\ref{sec:crypto})};
+  \node[cod, below=of wrap] (code) {Base-$N$ or Lehmer coding (\S\ref{sec:channels})};
+  \node[cod, below=of code] (lookup) {Index $\to$ image (aliases, \S\ref{sec:aliases})};
+  \node[enc, below=of lookup] (seq) {Image sequence};
+  \foreach \a/\b in {m/wrap, wrap/code, code/lookup, lookup/seq} \draw[arr] (\a)--(\b);
+  % channel
+  \node[chan, right=1.4cm of seq] (chan) {Channel $T$ (JPEG, resize, noise, crop)};
+  \draw[arr] (seq) -- (chan);
+  % decoder column (mirrored, going up)
+  \node[dec, above=of chan] (recv) {Received images $\tilde y_t$};
+  \node[cod, above=of recv] (nn) {CLIP embed $+$ NN match (\S\ref{sec:decode})};
+  \node[cod, above=of nn] (decode) {Inverse coding $\to$ framed bytes};
+  \node[dec, above=of decode] (unwrap) {Verify CRC $+$ AES$^{-1}$ $+$ unzip};
+  \node[dec, above=of unwrap] (out) {Recovered message $\hat m$};
+  \draw[arr] (chan)--(recv);
+  \foreach \a/\b in {recv/nn, nn/decode, decode/unwrap, unwrap/out} \draw[arr] (\a)--(\b);
+\end{tikzpicture}
+\caption{End-to-end flowchart of LG-CISH. The left column is the sender, the right
+column the receiver; the two are joined by the lossy channel $T$. Every
+transformation is deterministic and invertible, so the covert channel is lossless
+whenever the indices are recovered correctly.}
+\label{fig:flow}
+\end{figure}
+
+\subsection{Pre-processing: notation and shared state}\label{sec:pre}
+The shared codebook is denoted $\mathcal{C}=\{c_0,\dots,c_{N-1}\}$, and its CLIP
+embeddings are stored as the rows of a matrix $\mathbf{C}\in\mathbb{R}^{N\times d}$
+with $\mathbf{C}_j=e(c_j)$, where $e(\cdot)$ is the normalised embedding of
+\Eqn{eq:embedintro}. So that the nearest-neighbour rule of \Eqn{eq:nnintro} is
+unambiguous, the codebook is required to be \emph{separated}: no two distinct
+images may exceed a similarity threshold $\tau$,
+\begin{equation}
+  \max_{i\neq j}\ s\!\left(\mathbf{C}_i,\mathbf{C}_j\right)\le\tau ,
+  \qquad (\tau=0.85).
+  \label{eq:sep}
+\end{equation}
+A candidate database is reduced to a separated codebook by the greedy construction
+of Algorithm~\ref{alg:codebook}, which retains an image only if it is not too
+similar to any image already kept.
+
+The size $N$ of the codebook is a design parameter that trades capacity against the
+difficulty of maintaining separation. By \Eqn{eq:capimg} the per-image capacity
+grows only logarithmically in $N$, so doubling the codebook adds just one bit per
+image; yet as $N$ grows it becomes progressively harder to keep every pair of images
+below the threshold $\tau$ of \Eqn{eq:sep}, because the embedding space becomes more
+densely populated and the minimum pairwise separation shrinks. A moderate codebook
+is therefore preferred: it keeps the separation margin $1-\max_{i\neq j}s(\mathbf{C}
+_i,\mathbf{C}_j)$ comfortably positive, which is exactly the quantity that, together
+with the transport stability of Assumption~\ref{as:channel}, guarantees correct
+recovery through Definition~\ref{def:sep}. The threshold $\tau$ is thus best read
+not as an arbitrary constant but as the knob that sets how much channel degradation
+the codebook is provisioned to absorb.
+
+\begin{definition}[Separated codebook]\label{def:sep}
+A codebook $\mathcal{C}$ is $\tau$-separated if every pair of its embeddings
+satisfies \Eqn{eq:sep}. Under $\tau$-separation and transport stability
+$\lVert e(T(c_j))-e(c_j)\rVert_2\le\delta$ with $2\delta<1-\tau$, the recovery rule
+of \Eqn{eq:nnintro} returns the correct index for every codebook image.
+\end{definition}
+
+\input{chapters/algorithms}   % Algorithms 1-5 (modular)
+
+\subsection{Cryptographic framing}\label{sec:crypto}
+Before any image is chosen, the message is wrapped in a thin layer that provides
+compression, integrity, and confidentiality. The message is first losslessly
+compressed with \textsc{zlib}, which shortens the sequence; a $32$-bit CRC is then
+appended for integrity; and the result is optionally encrypted with AES-256-CBC~\cite{aes}
+under a $256$-bit key $\kappa$, with a random $16$-byte initialisation vector
+prepended to the ciphertext. Writing these operations explicitly, the framed
+payload is
+\begin{align}
+  p_0 &= \textsc{zlib}\!\left(\textsc{utf8}(m)\right),
+  \label{eq:zlib}\\
+  f   &= \textsc{aes}_{\kappa}\!\left(p_0 \concat \textsc{crc32}(p_0)\right),
+  \label{eq:wrapmethod}
+\end{align}
+where the AES step reduces to the identity when no key is supplied, in which case
+integrity is still provided by the CRC. The encryption itself follows the
+cipher-block-chaining recurrence: with the padded, framed plaintext split into
+$16$-byte blocks $t_1,t_2,\dots$, a random initialisation vector $c_0=IV$, and the
+block cipher $E_\kappa$, the ciphertext blocks are produced by
+\begin{equation}
+  c_i = E_\kappa\!\left(t_i \oplus c_{i-1}\right),\qquad i=1,2,\dots,
+  \label{eq:cbc}
+\end{equation}
+and are recovered by the inverse recurrence
+$t_i = E_\kappa^{-1}(c_i)\oplus c_{i-1}$. The chaining in \Eqn{eq:cbc} ensures that
+two identical plaintext blocks do not, in general, encrypt to identical ciphertext
+blocks, so that no block-level regularity of the payload survives into the emitted
+index stream. The inverse operation, $\textsc{unwrap}$,
+decrypts, separates the trailing four CRC bytes, and \emph{rejects} the message if
+the recomputed check disagrees, thereby realising the guarantee of \Eqn{eq:crc}.
+Cipher-block chaining is used so that identical plaintext blocks do not produce
+identical ciphertext blocks; the encryption is summarised in
+Algorithm~\ref{alg:wrap}.
+
+
+\section{LG-CISH coding channels}\label{sec:channels}
+The framed bytes $f$ of \Eqn{eq:wrapmethod} are turned into codebook indices by one
+of two lossless codes. In both cases $f$ is first mapped to a single non-negative
+integer, with a $\mathtt{0x01}$ sentinel byte prepended so that leading zero bytes
+are preserved through the integer round-trip,
+\begin{equation}
+  v=\textsc{int}_{\mathrm{BE}}\!\left(\mathtt{0x01}\concat f\right).
+  \label{eq:intmethod}
+\end{equation}
+
+\paragraph{Channel~1: base-$N$ positional coding.}
+The integer $v$ is written in radix $N$, most-significant digit first, so that
+\begin{equation}
+  v=\sum_{t=0}^{L-1} d_t\,N^{t},\qquad d_t\in\{0,\dots,N-1\},\quad
+  L=\lfloor\log_N v\rfloor+1 ,
+  \label{eq:basenmethod}
+\end{equation}
+and digit $d_t$ selects image $c_{d_t}$. Because \Eqn{eq:basenmethod} is a
+bijection, decoding simply reads the digits back; this channel attains the ceiling
+of \Eqn{eq:capimg}, at the cost of allowing an image to repeat. As a small
+illustration, suppose $N=40$ and the integer to be sent is $v=1\,000\,000$. Repeated
+division by $40$ gives the digits $(9,12,20,0)$, since
+$1\,000\,000 = 9\cdot40^{3} + 12\cdot40^{2} + 20\cdot40 + 0$, so the four images
+$c_9,c_{12},c_{20},c_0$ are emitted. The receiver, having recovered those indices,
+re-forms $9\cdot40^{3}+12\cdot40^{2}+20\cdot40+0=1\,000\,000$ and thereby recovers
+$v$ exactly.
+
+\paragraph{Channel~2: Lehmer-permutation coding.}
+To obtain a cover in which no image repeats within a block, the integer $v$ is
+instead written in radix $m=P(N,B)$ (\Eqn{eq:pnb}), giving block values
+$(e_0,\dots,e_{L'-1})$. Each block value is expanded into $B$ distinct images by a
+mixed-radix (Lehmer) code, in which the $t$-th image of a block is identified by
+its rank $r_t$ among the still-available images (radix $N-t$):
+\begin{equation}
+  u=\sum_{t=0}^{B-1} r_t \!\!\prod_{j=t+1}^{B-1}\!\!(N-j),\qquad 0\le r_t<N-t .
+  \label{eq:lehmermethod}
+\end{equation}
+A na\"ive Lehmer code maps a small leading block value to an almost-sorted image
+prefix, which is a visible artefact. It is removed by \emph{whitening} each block
+value with a deterministic, shared keystream before expansion,
+\begin{equation}
+  \tilde e_i=\left(e_i+\mu_i\right)\bmod m,\qquad
+  \mu_i=\textsc{sha256}\!\left(\text{``perm-whiten-}i\text{''}\right)\bmod m ,
+  \label{eq:whitenmethod}
+\end{equation}
+which is invertible modulo $m$ and preserves both losslessness and within-block
+distinctness. The two directions of the block code are given in
+Algorithm~\ref{alg:lehmer}.
+
+
+The mechanics of \Eqn{eq:lehmermethod} are best seen on a small example. Consider a
+codebook of $N=4$ images and a block of $B=4$, for which $P(4,4)=4!=24$ orderings
+are available and a block therefore carries $\log_2 24\approx 4.585$ bits. Suppose
+the whitened block value is $\tilde e=17$. The ranks are read out by successive
+division with decreasing radix: $17 = 2\cdot(3!) + 5$, then $5 = 2\cdot(2!) + 1$,
+then $1 = 1\cdot(1!) + 0$, giving the rank vector $(r_0,r_1,r_2,r_3)=(2,2,1,0)$.
+Consuming these ranks from the available list $A=[0,1,2,3]$ yields, in order, the
+indices $2,3,1,0$; that is, the block emits images $c_2,c_3,c_1,c_0$, which are
+manifestly distinct. Decoding inverts the process: the rank of each emitted index
+among the remaining images is recomputed, and the mixed-radix sum of
+\Eqn{eq:lehmermethod} reconstructs $\tilde e=17$, from which the whitening of
+\Eqn{eq:whitenmethod} is removed. The example makes concrete the two guarantees of
+the code --- exact invertibility and within-block distinctness.
+
+The choice between the two channels is a deployment decision rather than a
+correctness one, since both are lossless. Base-$N$ coding is preferred when the
+overriding objective is to minimise the number of transmitted images, because it
+attains the ceiling of \Eqn{eq:capimg}; permutation coding is preferred when the
+cover must survive human inspection as a plausible album, because the no-repeat
+guarantee removes the conspicuous artefact of the same image appearing several times
+in a short sequence. The block size $B$ interpolates smoothly between the two
+regimes: a small block sacrifices little capacity relative to \Eqn{eq:capimg} while
+still forbidding repeats within the block, whereas the full-block case $B=N$ maximises
+the no-repeat window at the largest capacity cost. In this way \Eqn{eq:capperm}
+exposes a single, continuous control that a deployment can set according to whether
+compactness or plausibility is the more pressing requirement.
+
+\subsection{LG-CISH encoding}\label{sec:encode}
+The complete sender procedure is assembled in Algorithm~\ref{alg:encode}. The
+message is framed by \Eqns{eq:zlib}{eq:wrapmethod}, mapped to the integer $v$
+by \Eqn{eq:intmethod}, converted to indices by either \Eqn{eq:basenmethod} or the
+whitened Lehmer code of \Eqn{eq:whitenmethod}, and finally realised as images. When
+the optional alias mechanism of \S\ref{sec:aliases} is enabled, the image chosen
+for a given index is the alias that best improves cover plausibility; since every
+alias of an index decodes to the same index, this choice does not affect recovery.
+
+For the decoder to invert the procedure, a small set of protocol parameters must be
+agreed in advance: whether compression and encryption were applied, which coding
+channel was used, and, for permutation coding, the block size $B$. These parameters
+are not secret --- by Assumption~\ref{as:kerckhoffs} the warden may know them --- and
+they occupy a negligible number of bits beside the payload; in a fixed deployment
+they are simply constants shared by both parties. With them fixed,
+Algorithm~\ref{alg:encode} is fully determined and its inverse,
+Algorithm~\ref{alg:decode}, is unambiguous.
+
+
+\subsection{Lossless decoding}\label{sec:decode}
+The receiver reverses the encoder exactly. Each received image is embedded with
+CLIP and matched to the nearest codebook entry by \Eqn{eq:nnintro}, which recovers
+the transmitted index whenever the decoding margin of \Eqn{eq:marginintro} is
+positive; under Definition~\ref{def:sep} and adequate transport stability this
+holds for every position, so the index stream is recovered without error. The
+recovered indices are then passed back through the inverse coding
+(\Eqn{eq:basenmethod} or the un-whitened Lehmer inverse of
+\Eqns{eq:lehmermethod}{eq:whitenmethod}) to reconstruct the integer $v$, the
+sentinel byte is stripped to obtain $f$, and $\textsc{unwrap}$ verifies the CRC and
+inverts the encryption and compression. The procedure is given in
+Algorithm~\ref{alg:decode}.
+
+\begin{proposition}[End-to-end losslessness]\label{prop:lossless}
+If every index is recovered correctly, i.e.\ $\gamma_t>0$ for all $t$ in
+\Eqn{eq:marginintro}, then $\textsc{Decode}(\textsc{Encode}(m))=m$ exactly and
+$\mathrm{BER}=0$. This follows because each stage
+--- \Eqn{eq:zlib}, \Eqn{eq:wrapmethod}, \Eqn{eq:intmethod}, \Eqn{eq:basenmethod},
+and \Eqns{eq:lehmermethod}{eq:whitenmethod} --- is a bijection and is inverted
+in reverse order.
+\end{proposition}
+
+
+\paragraph{Computational cost.}
+The asymmetry between the two directions of the scheme is worth noting. Encoding is
+dominated by big-integer arithmetic: the base-$N$ conversion of \Eqn{eq:basenmethod}
+costs $\mathcal{O}(L)$ big-integer operations for a sequence of $L$ images, and the
+cryptographic frame is linear in the payload size; no neural network is evaluated on
+the sender side, so encoding is effectively instantaneous. Decoding is dominated by
+the feature map: each of the $L$ received images is passed once through the CLIP
+encoder and then compared against the $N$ codebook embeddings, giving a cost of
+\begin{equation}
+  \mathcal{O}\!\left(L\cdot\bigl(C_\Phi + N d\bigr)\right),
+  \label{eq:complexity}
+\end{equation}
+In \Eqn{eq:complexity}, $C_\Phi$ is the cost of a single CLIP forward pass and
+$d=512$ is the
+embedding dimension. The nearest-neighbour term $Nd$ is negligible beside the
+forward pass $C_\Phi$, so decoding time scales essentially linearly in the number
+of received images and is governed by the throughput of the image encoder. The
+memory footprint is a single $N\times d$ matrix of codebook embeddings, which is a
+few megabytes for the codebooks considered here and is independent of message
+length.
+
+\paragraph{Behaviour beyond the operating range.}
+It is instructive to consider what happens when a channel degradation exceeds the
+range that the codebook was provisioned to absorb. In that regime the margin of
+\Eqn{eq:marginintro} can turn negative at one or more positions, and by
+\Eqn{eq:allcorrect} the message-level success probability falls sharply. Crucially,
+the scheme does not fail silently: because the recovered indices no longer invert to
+a byte string whose trailing CRC is consistent, the integrity check of
+\S\ref{sec:crypto} rejects the message. The failure is thereby made \emph{visible},
+and the standard recourse --- retransmission, or a request for a less aggressive
+channel --- is available. This behaviour is the practical realisation of the
+principle argued in \S\ref{sec:detector}, that a detected error is far preferable to
+an undetected one, and it is the reason the CRC is retained even when encryption is
+disabled.
+
+\section{Plausibility aliases}\label{sec:aliases}
+The undetectability argument of \S\ref{sec:coverless} concerns the \emph{marginal}
+distribution of each transmitted image, which is naturally innocent. A separate,
+weaker concern is whether the \emph{sequence} of images looks like a plausible
+personal album to a human observer. To address this without touching losslessness,
+each codebook slot $j$ is optionally equipped with a small set of visually
+interchangeable candidate images, called aliases, that have been verified by a
+vision-capable large language model to depict the same subject as $c_j$. All
+aliases of slot $j$ map to the same index $j$, so the decoder is entirely
+unaffected. During encoding, whenever index $j$ is to be emitted, the alias that
+best improves the coherence of the running sequence is selected. Because the choice
+among aliases is invisible to the index-recovery rule of \Eqn{eq:nnintro}, cover
+plausibility is improved as a free, orthogonal degree of freedom, and
+Proposition~\ref{prop:lossless} continues to hold.
+
+In more detail, the alias set for each slot is prepared offline by a
+generate-and-verify loop. Candidate images that plausibly depict the same subject as
+$c_j$ are proposed --- either retrieved from the database or synthesised --- and each
+candidate is then submitted, together with the anchor image $c_j$, to a
+vision-capable large language model that is asked to confirm that the two depict the
+same subject and to score their interchangeability. Only candidates whose
+confirmation passes a fixed threshold are retained, so that the alias relation is
+conservative by construction. Because this verification is performed once, offline,
+it adds nothing to the per-message encoding cost; and because the resulting aliases
+all share the slot index $j$, they remain invisible to the recovery rule of
+\Eqn{eq:nnintro}. It is stressed that aliases affect only the human plausibility of
+the \emph{ordering} of the cover, not the distributional undetectability of each
+individual image, which is already guaranteed by \Eqn{eq:coverless}.
