@@ -7,7 +7,8 @@ The lossless chain (sender side):
       -> [optional] zlib compress
       -> wrap: append CRC-32, [optional] AES-256-CBC encrypt
       -> base-N positional coding: bytes -> big int -> base-N digits
-      -> each digit selects a codebook image
+      -> [with a key] secret key-derived codebook ordering (digit -> slot)
+      -> each slot selects a codebook image
       -> ordered list of image paths
 
 Every arrow is deterministic and reversible. The images are never modified —
@@ -25,6 +26,7 @@ from bitstream.converter import (
     bytes_to_indices,
     bytes_to_perm_indices,
 )
+from bitstream.keyed_order import apply_order
 from crypto.aes_layer import wrap
 from codebook.builder import load_codebook
 from config import CODEBOOK_PATH
@@ -45,7 +47,9 @@ def encode(
     Args:
         message: the secret message (any UTF-8 string).
         codebook: a loaded codebook dict, or a path to codebook.npz.
-        key: optional 32-byte AES-256 key. If None, no encryption (CRC only).
+        key: optional 32-byte AES-256 key. If None, no encryption (CRC only) and
+            the public identity codebook ordering. If given, it also selects the
+            secret codebook ordering (see bitstream.keyed_order).
         use_compression: zlib-compress the payload before coding.
         use_permutation: if True, use distinct-image permutation (Lehmer) coding
             instead of base-N — no image repeats within each block (more plausible
@@ -74,6 +78,10 @@ def encode(
         indices = bytes_to_perm_indices(framed, n, perm_block)
     else:
         indices = bytes_to_indices(framed, n)
+
+    # 4b. secret key-derived codebook ordering (identity without a key).
+    #     A bijection on slots: lossless, and within-block distinctness is kept.
+    indices = apply_order(indices, key, n)
 
     # 5. indices -> image paths. With aliases on, pick a plausible candidate per
     #    slot (decoder is unaffected — every candidate maps to the same slot).

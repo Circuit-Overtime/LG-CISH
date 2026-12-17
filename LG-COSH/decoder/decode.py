@@ -5,6 +5,7 @@ The lossless chain (receiver side), exact inverse of the encoder:
     received images
       -> CLIP embedding per image
       -> nearest-neighbour against the codebook -> recovered index per image
+      -> [with a key] undo the secret codebook ordering (slot -> digit)
       -> base-N positional decoding: digits -> big int -> bytes
       -> unwrap: [optional] AES decrypt, verify CRC-32
       -> [optional] zlib decompress
@@ -23,6 +24,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from bitstream.converter import indices_to_bytes, perm_indices_to_bytes, decompress
+from bitstream.keyed_order import invert_order
 from crypto.aes_layer import unwrap
 from clip_engine.embedder import embed_images_batch, embed_image
 from codebook.builder import load_codebook
@@ -78,7 +80,8 @@ def decode(
     Args:
         image_paths: ordered list of received image file paths.
         codebook: loaded codebook dict, or path to codebook.npz.
-        key: optional AES-256 key (must match the encoder's key).
+        key: optional AES-256 key (must match the encoder's key). It also fixes
+            the secret codebook ordering, so a wrong key fails the CRC check.
         use_compression: must match the encoder's setting.
         use_permutation: must match the encoder's setting (Lehmer permutation
             coding vs base-N).
@@ -95,6 +98,9 @@ def decode(
 
     # 1. images -> CLIP nearest-neighbour indices
     indices = recover_indices(image_paths, cb)
+
+    # 1b. undo the secret key-derived codebook ordering (identity without a key)
+    indices = invert_order(indices, key, n)
 
     # 2. positional decoding -> framed bytes
     if use_permutation:
