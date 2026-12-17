@@ -264,7 +264,7 @@ work of\par}
 
 % ============================ CONTENT ==============================
 \vspace*{36pt}
-\fmheading{CONTENT}
+{\calibri\fmheading{CONTENT}}
 \vspace{40pt}
 \begingroup
 \calibri\fsize{14}
@@ -288,6 +288,7 @@ work of\par}
 \crow{Chapter 5}{Conclusion}{sec:conclusion}{\fsize{10.5}\bfseries\pageref{sec:conclusion}}
 \crow{\fsize{12}Chapter 5.1}{Future Scope}{sec:future}{\fsize{10.5}\bfseries\pageref{sec:future}}
 \crow{}{References}{page:references}{\fsize{10.5}\bfseries\pageref{page:references}}
+\crow{}{Appendix: Manuscript Review Status}{page:appendix}{\fsize{10.5}\bfseries\pageref{page:appendix}}
 \end{tabular}
 \endgroup
 \clearpage
@@ -295,7 +296,7 @@ work of\par}
 % ========================= ACKNOWLEDGEMENT =========================
 \phantomsection\label{page:ack}
 \vspace*{48pt}
-\fmheading{ACKNOWLEDGEMENT}
+{\calibri\fmheading{ACKNOWLEDGEMENT}}
 \vspace{24pt}
 {\calibri\fsize{12}\justifying\setlength{\parindent}{0pt}\setlength{\parskip}{12pt}
 We would like to express our sincere gratitude to our supervisor \textbf{Dr. Abhrendu
@@ -372,5 +373,17 @@ JIS University}
 \fontsize{12}{14.4}\selectfont
 \input{chapters/references}
 \endgroup
+
+% ----- Appendix: journal review status (attached at the faculty's request) -----
+\chapter*{APPENDIX: MANUSCRIPT REVIEW STATUS}
+\phantomsection\label{page:appendix}
+\noindent The research work presented in this report has been submitted to
+\emph{National Academy Science Letters}. The current status of the revised
+manuscript (No.~SCLE-D-26-01581R1), as shown in the journal's Editorial Manager
+system, is attached below.
+\par\vspace{18pt}
+\begin{center}
+\fbox{\includegraphics[width=\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax,page=1]{review_status.pdf}}
+\end{center}
 
 \end{document}
