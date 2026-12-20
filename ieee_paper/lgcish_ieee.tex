@@ -1,0 +1,816 @@
+% ===================================================================
+%  LG-CISH -- IEEE two-column conference version (A4).
+%  Build: latexmk -pdf lgcish_ieee.tex
+%  Figures are read from figures/ (self-contained folder).
+% ===================================================================
+\documentclass[conference,a4paper]{IEEEtran}
+\IEEEoverridecommandlockouts
+% force a line break between rows of author blocks (3 authors per row)
+\makeatletter
+\newcommand{\linebreakand}{%
+  \end{@IEEEauthorhalign}\hfill\mbox{}\par
+  \mbox{}\hfill\begin{@IEEEauthorhalign}}
+\makeatother
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{float}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
+\usepackage[hidelinks]{hyperref}
+\usepackage{cite}
+\graphicspath{{figures/}}
+
+% algorithm float + compact pseudocode
+\floatstyle{ruled}
+\newfloat{algorithm}{tbp}{loa}
+\floatname{algorithm}{Algorithm}
+\newcounter{algln}
+\newenvironment{pseudo}{%
+  \begin{list}{\scriptsize\arabic{algln}:}{%
+    \usecounter{algln}%
+    \setlength{\leftmargin}{1.9em}\setlength{\labelwidth}{1.4em}%
+    \setlength{\labelsep}{0.4em}\setlength{\itemsep}{0.6pt}%
+    \setlength{\parsep}{0pt}\setlength{\topsep}{2pt}\footnotesize}%
+}{\end{list}}
+\newcommand{\kw}[1]{\textbf{#1}}
+\newcommand{\Ind}{\hspace*{1.1em}}
+\newcommand{\concat}{\,\Vert\,}
+
+\begin{document}
+
+\title{Key-Ordered Image Sequences for\\ Distortion-Free Covert Communication\\
+with CLIP-Based Index Recovery}
+
+\author{
+\IEEEauthorblockN{Ayushman Bhattacharya}
+\IEEEauthorblockA{\textit{Department of Computer Science and}\\
+\textit{Engineering}\\
+\textit{JIS University}\\
+Kolkata, India\\
+orcid id: 0009-0006-5960-6308}
+\and
+\IEEEauthorblockN{Shreya Dutta}
+\IEEEauthorblockA{\textit{Department of Computer Science and}\\
+\textit{Engineering}\\
+\textit{JIS University}\\
+Kolkata, India\\
+orcid id: 0009-0004-8719-9151}
+\and
+\IEEEauthorblockN{Piyali Sarkar}
+\IEEEauthorblockA{\textit{Department of Computer Science and}\\
+\textit{Engineering}\\
+\textit{JIS University}\\
+Kolkata, India\\
+orcid id: 0009-0008-8617-2247}
+\linebreakand
+\IEEEauthorblockN{Soumyashree Biswas}
+\IEEEauthorblockA{\textit{Department of Computer Science and}\\
+\textit{Engineering}\\
+\textit{JIS University}\\
+Kolkata, India\\
+orcid id: 0009-0006-8702-8138}
+\and
+\IEEEauthorblockN{Harsh Raj}
+\IEEEauthorblockA{\textit{Department of Computer Science and}\\
+\textit{Engineering}\\
+\textit{JIS University}\\
+Kolkata, India\\
+orcid id: 0009-0004-9025-8204}
+\and
+\IEEEauthorblockN{Abhrendu Bhattacharya}
+\IEEEauthorblockA{\textit{Department of Computer Science and}\\
+\textit{Engineering}\\
+\textit{JIS University}\\
+Kolkata, India\\
+orcid id: 0009-0009-8549-1024}
+}
+
+\maketitle
+
+\begin{abstract}
+Pixel-embedding steganography leaves statistical traces that are exploited by
+modern steganalysers. In this paper, a lossless coverless scheme, LG-CISH, is
+presented in which no image is altered: a secret message is represented by the
+identity and the order of natural images taken from a shared codebook. Each
+codebook image is described by a normalised CLIP embedding, so that recovery is
+reduced to a semantic nearest-neighbour search that tolerates recompression,
+rescaling, noise, and cropping. The compressed, CRC-protected, and AES-256-encrypted
+payload is written in radix $N$, so that $\log_2N$ bits are carried by each image,
+and a Lehmer-permutation mode without repetitions is also provided. In addition, a
+secret codebook ordering is derived from the key by an HMAC-SHA256-driven
+Fisher--Yates shuffle, so that the codebook can be disclosed without the
+digit-to-image assignment being revealed. With a $40$-image codebook from the UCID,
+Kodak, and USC-SIPI suites ($5.322$ bits per image), bit-exact recovery was obtained
+under twenty of twenty-one attacks, chi-square detection stayed at chance ($47.5\%$
+against $97.5\%$ for LSB), and CLIP was significantly more robust than perceptual
+hashing ($p=7.8\times10^{-3}$). Every wrong key was rejected in $500$ trials, and an
+adversary without the key read only $2.54\%$ of the digits (chance: $2.5\%$).
+\end{abstract}
+
+\begin{IEEEkeywords}
+Coverless steganography; CLIP; semantic hashing; base-$N$ coding; key-derived
+permutation; steganalysis resistance
+\end{IEEEkeywords}
+
+% ===================================================================
+\section{Introduction}
+% ===================================================================
+The purpose of steganography is to conceal the fact that a message is being sent,
+whereas cryptography conceals only what the message says~\cite{provos2003}. The
+problem is usually framed through Simmons' prisoners~\cite{simmons}: every object
+exchanged by two parties is inspected by a warden, and an object is forwarded only
+when it appears innocent. Safety is therefore achieved not when a message is
+unreadable, but when its carrier cannot be told apart from ordinary traffic.
+
+In classical schemes a cover image $X$ is drawn from the natural-image law $P_C$,
+and a stego image $Y=\mathrm{Emb}(X,m,k)$ is produced from the message $m$ and the
+key $k$. Following Cachin~\cite{cachin}, the security of such a system is measured
+by the divergence between $P_C$ and the law $P_S$ of the transmitted object,
+\begin{equation}
+  D(P_C\Vert P_S)=\sum_{z}P_C(z)\log\frac{P_C(z)}{P_S(z)}\le\varepsilon ,
+  \label{eq:kl}
+\end{equation}
+and, for any detector with false-alarm and missed-detection probabilities
+$P_{\mathrm{FA}}$ and $P_{\mathrm{MD}}$, the minimum average error is bounded by
+Pinsker's inequality as $P_E\ge\tfrac12-\sqrt{D/8}$. Any pixel change displaces
+$P_S$ from $P_C$, so $D>0$; by the square-root law~\cite{kerSqrt}, the secure payload
+of an embedding scheme grows only as the square root of the cover size. Learned
+detectors such as XuNet~\cite{xu2016} and SRNet~\cite{boroumand2019} approach these
+limits in practice.
+
+The difficulty is removed when no pixel is changed at all. In coverless
+steganography~\cite{zhou2015,qin} the transmitted image is \emph{selected} rather
+than produced, so it is itself a sample of $P_C$ and
+\begin{equation}
+  Y\sim P_C\;\Rightarrow\;P_S=P_C
+  \;\Rightarrow\;D=0,\ P_E=\tfrac12 .
+  \label{eq:coverless}
+\end{equation}
+The burden is thereby moved from concealment to \emph{reliable selection and
+recovery}: the receiver must identify every transmitted image after it has passed
+through a lossy channel, and the mapping from message to images must be exactly
+invertible.
+
+In this work, these two requirements are met by LG-CISH. The contributions are
+summarised as follows.
+\begin{enumerate}
+  \item A lossless image-sequence channel is formulated, in which recovery is
+        performed by CLIP~\cite{radford2021} semantic nearest-neighbour matching
+        over a separated codebook, and its decoding margin and capacity are
+        characterised.
+  \item Two exactly invertible codes are provided: base-$N$ positional coding at
+        the $\log_2N$ ceiling, and whitened Lehmer-permutation coding with a
+        no-repeat guarantee inside each block.
+  \item A secret codebook ordering is derived from the shared key, so that the
+        $N!$ orderings counted in the keyspace are enforced by the implementation,
+        and its security and cost are measured.
+  \item The scheme is evaluated for losslessness, capacity, robustness under
+        twenty-one attacks, steganalysis resistance, ablations, and statistical
+        significance.
+\end{enumerate}
+
+% ===================================================================
+\section{Related Work}
+% ===================================================================
+\emph{Embedding methods.} Spatial-domain substitution such as LSB offers a large
+payload but is fragile and detectable~\cite{chan2004,subramanian}; transform-domain
+methods (DCT, DWT, and hybrid DWT--DCT) and F5~\cite{westfeld2001f5} place the payload
+in frequency coefficients to gain robustness and lower visible distortion. Surveys
+by Kadhim et al.~\cite{kadhim} and Mandal et al.~\cite{mandal} agree that capacity,
+imperceptibility, and robustness cannot be maximised together, and that even hybrid
+transforms remain vulnerable because the cover is still modified.
+
+\emph{Steganalysis.} Chi-square~\cite{westfeld1999} and RS~\cite{fridrich2001}
+analyses were followed by convolutional detectors~\cite{xu2016,boroumand2019}, which
+are reported to outperform hand-crafted statistics across media
+types~\cite{kombrink,kheddar}. Apau et al.~\cite{apau} found that statistical
+inconsistencies persist even in highly optimised embedding schemes. Deep hiding
+networks~\cite{baluja2017,tancik2020,dlSurvey2024} improve capacity and robustness,
+yet they also alter pixels.
+
+\emph{Coverless methods.} In retrieval- and mapping-based coverless schemes, the
+message is conveyed by the choice of images rather than by their
+content~\cite{zhou2015,qin,mengReview,coverlessSurvey2024}. Robustness has been
+pursued through dataset construction~\cite{neglected2022}, learned hash
+generation~\cite{end2endHash2023}, SURF retrieval~\cite{surf2024}, and restoration
+front-ends~\cite{restoration2024}, while generative variants synthesise covers from
+the secret~\cite{imageMapping2024,diffstega2024}. Most retrieval schemes, however,
+depend on hand-crafted or perceptual hashes that fail under geometric changes, and
+their hash-to-bit tables are usually fixed and public.
+
+\emph{Semantic hashing.} Semantic-preserving hash learning has been shown to keep
+related samples close in the code space for cross-modal~\cite{huJSPSH} and
+fine-grained~\cite{liSPHCG} retrieval. Its use as the recovery mechanism of a
+lossless coverless channel, combined with a key-dependent index assignment, has not
+been reported to date, and this gap is addressed here.
+
+% ===================================================================
+\section{Channel Model}
+% ===================================================================
+\subsection{Threat Model}
+Four standard assumptions are adopted. (A1)~Kerckhoffs' principle: the complete
+design is known to the warden, and security rests only on the shared key. (A2)~The
+warden is passive and computationally bounded: any efficient detector, including a
+learned steganalyser, may be applied, but objects are not rewritten and AES-256
+cannot be broken. (A3)~The codebook images and the CLIP model are held by both
+parties; with the keyed ordering of Section~\ref{sec:keyed}, the codebook itself
+need not be kept secret. (A4)~The channel is benign but lossy: content-preserving
+operations are applied, and the semantic content of each image is retained.
+Under these assumptions, undetectability concerns the marginal law of each image,
+whereas reliability concerns index recovery, and the two are treated separately.
+
+\subsection{Recovery and Capacity}
+A shared codebook $\mathcal{C}=\{c_0,\dots,c_{N-1}\}$ of distinct natural images is
+assumed, together with the CLIP image encoder $\Phi$. Each image is represented by
+the unit-norm embedding $e(c)=\Phi(c)/\lVert\Phi(c)\rVert_2$, and similarity is
+measured by $s(a,b)=a^{\top}b$. A sequence $(c_{j_1},\dots,c_{j_L})$ is sent through a
+channel $T$ (recompression, rescaling, noise, cropping), and the index of each
+received image $\tilde y_t=T(c_{j_t})$ is estimated as
+\begin{equation}
+  \hat j_t=\arg\max_{0\le i<N}\ s\!\left(e(\tilde y_t),e(c_i)\right),
+  \label{eq:nn}
+\end{equation}
+which is correct whenever the decoding margin
+\begin{equation}
+  \gamma_t=s\!\left(e(\tilde y_t),e(c_{j_t})\right)-\max_{i\neq j_t}s\!\left(e(\tilde y_t),e(c_i)\right)
+  \label{eq:margin}
+\end{equation}
+is positive. Correct recovery is guaranteed when the codebook is
+$\tau$-\emph{separated}, i.e.\ $\max_{i\neq j}s(e(c_i),e(c_j))\le\tau$, and the
+channel moves each embedding by at most $\delta$ with $2\delta<1-\tau$. Because the
+whole message must be rebuilt, the per-image errors compound as
+$\Pr[\text{message correct}]=\prod_t(1-p_t)$, so the separation margin $1-\tau$ is
+treated as the main design quantity.
+
+With repetitions allowed, each image carries
+\begin{equation}
+  C_{\mathrm{img}}=\log_2N\ \ \text{bits},
+  \label{eq:cap}
+\end{equation}
+while ordered blocks of $B$ distinct images admit $P(N,B)=N!/(N-B)!$ values and carry
+$C_{\mathrm{perm}}=\tfrac1B\log_2P(N,B)$ bits per image. A message of $|f|$ framed
+bytes therefore needs
+\begin{equation}
+  \mathbb{E}[L]\approx\frac{8|f|}{\log_2N}\ \ \text{images},
+  \label{eq:len}
+\end{equation}
+and, by Shannon's source-coding theorem, $|f|$ cannot fall below $H(m)/8$ bytes,
+which is why compression is applied before coding. For $N=40$ the resulting lengths
+are listed in Table~\ref{tab:worked}; short messages are dominated by the fixed
+frame overhead (CRC, IV, padding, and compression header), whereas long messages
+approach $5.322$ bits per image.
+
+\begin{table}[t]
+\centering
+\caption{Expected sequence length by \eqref{eq:len} for $N=40$.}\label{tab:worked}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lccl@{}}
+\toprule
+Message & Payload & Images & Regime \\
+\midrule
+Short ($\le$50 chars) & $\sim$300 b & $\sim$57 & overhead-dominated \\
+Medium (50--200) & $\sim$800 b & $\sim$150 & transitional \\
+Long (200--1000) & $\sim$2100 b & $\sim$400 & asymptotic \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ===================================================================
+\section{Proposed Method}
+% ===================================================================
+The pipeline is shown in Fig.~\ref{fig:flow}. The sender performs no neural
+computation; reliability is delegated entirely to CLIP at the receiver.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  font=\scriptsize,
+  st/.style={rounded corners=2pt, draw=black!55, minimum height=0.62cm,
+             text width=3.0cm, align=center, inner sep=2pt},
+  enc/.style={st, fill=blue!8}, cod/.style={st, fill=green!10},
+  key/.style={st, fill=orange!15}, dec/.style={st, fill=yellow!16},
+  arr/.style={-{Latex[length=1.5mm]}, line width=0.5pt}, node distance=0.28cm]
+  \node[enc] (m) {Secret message $m$};
+  \node[enc, below=of m] (w) {zlib $+$ CRC-32 $+$ AES-256-CBC};
+  \node[cod, below=of w] (c) {Base-$N$ / Lehmer coding $\to$ digits $d_t$};
+  \node[key, below=of c] (k) {Keyed ordering: slot $\sigma_k(d_t)$};
+  \node[enc, below=of k] (s) {Unmodified images $c_{\sigma_k(d_t)}$};
+  \foreach \a/\b in {m/w,w/c,c/k,k/s} \draw[arr] (\a)--(\b);
+  \node[dec, right=0.35cm of s] (r) {Received images $\tilde y_t$ (channel $T$)};
+  \node[cod, above=of r] (n) {CLIP embedding $+$ NN slot $\hat s_t$};
+  \node[key, above=of n] (ik) {Inverse ordering: $\sigma_k^{-1}(\hat s_t)$};
+  \node[cod, above=of ik] (id) {Inverse coding $\to$ framed bytes};
+  \node[dec, above=of id] (o) {CRC check, AES$^{-1}$, unzip $\to\hat m$};
+  \draw[arr] (s)--(r);
+  \foreach \a/\b in {r/n,n/ik,ik/id,id/o} \draw[arr] (\a)--(\b);
+\end{tikzpicture}
+\caption{LG-CISH pipeline. The sender (left) and the receiver (right) are joined by
+the lossy channel $T$. Every stage is deterministic and invertible; the keyed
+ordering (orange) is the stage added in this work.}
+\label{fig:flow}
+\end{figure}
+
+\subsection{Codebook Construction}
+Candidate images are normalised to $512\times512$, embedded with CLIP, and kept by a
+greedy pass only if their similarity to every image already kept does not exceed
+$\tau=0.85$. The codebook size $N$ is a design choice: by \eqref{eq:cap} doubling $N$
+adds only one bit per image, while a denser embedding space reduces the separation
+margin, so a moderate $N$ is preferred.
+
+\subsection{Cryptographic Framing}
+The message is compressed, tagged, and optionally encrypted as
+\begin{equation}
+  f=\textsc{aes}_{\kappa}\!\left(p_0\concat\textsc{crc32}(p_0)\right),\qquad
+  p_0=\textsc{zlib}\!\left(\textsc{utf8}(m)\right),
+  \label{eq:wrap}
+\end{equation}
+where AES-256 is used in CBC mode, $c_i=E_\kappa(t_i\oplus c_{i-1})$ with a random
+16-byte IV $c_0$, so that equal plaintext blocks are not mapped to equal ciphertext
+blocks~\cite{aes}. Compression is applied first because ciphertext is
+incompressible, and the CRC is verified at the receiver, so that a corrupted or
+wrongly keyed sequence is rejected instead of being silently misread; an undetected
+error occurs with probability $2^{-32}$.
+
+\subsection{Lossless Coding Channels}
+The framed bytes are mapped to one integer with a leading sentinel byte, so that
+leading zeros survive, $v=\textsc{int}(\mathtt{0x01}\concat f)$.
+
+\emph{Base-$N$ coding.} The integer is written in radix $N$,
+\begin{equation}
+  v=\sum_{t=0}^{L-1}d_t\,N^{t},\qquad d_t\in\{0,\dots,N-1\},
+  \label{eq:basen}
+\end{equation}
+which attains \eqref{eq:cap} but allows an image to recur. For example, with
+$N=40$ the integer $v=10^6$ is written as $9\cdot40^3+12\cdot40^2+20\cdot40+0$, so
+the digits $(9,12,20,0)$ are produced, and $v$ is rebuilt exactly from them at the
+receiver.
+
+\emph{Lehmer-permutation coding.} To forbid repetitions inside a block, $v$ is
+instead written in radix $m=P(N,B)$, and each block value is expanded into $B$
+distinct indices through the mixed-radix rank code
+\begin{equation}
+  u=\sum_{t=0}^{B-1}r_t\prod_{j=t+1}^{B-1}(N-j),\qquad 0\le r_t<N-t,
+  \label{eq:lehmer}
+\end{equation}
+where $r_t$ is the rank of the $t$-th index among those not yet used. A small leading
+block value would yield an almost sorted, conspicuous prefix; this artefact is
+removed by whitening each block value as
+$\tilde e_i=(e_i+\mu_i)\bmod m$ with a public SHA-256-derived offset $\mu_i$, which is
+invertible modulo $m$. As an illustration, for $N=B=4$ there are $4!=24$ orders
+($4.585$ bits per block); the value $17$ is decomposed as
+$17=2\cdot3!+2\cdot2!+1\cdot1!+0$, which gives the ranks $(2,2,1,0)$, and consuming
+these ranks from $[0,1,2,3]$ yields the distinct indices $(2,3,1,0)$. The choice of
+mode is a deployment decision: base-$N$ minimises the number of images, whereas
+permutation coding avoids visible repetitions, and $B$ moves smoothly between the
+two.
+
+\subsection{Key-Derived Codebook Ordering}\label{sec:keyed}
+In a plain coverless scheme the digit $d$ is sent as image $c_d$, so an adversary who
+obtains the codebook can read every digit. In LG-CISH a secret permutation
+$\sigma_k$ of $\{0,\dots,N-1\}$ is derived from the shared key $k$. A seed is first
+computed under a separate domain label,
+\begin{equation}
+  \rho=\textsc{hmac}_{k}\!\left(\text{``LG-CISH-codebook-order''}\concat N\right),
+  \label{eq:seed}
+\end{equation}
+and a byte stream $\textsc{hmac}_\rho(0)\concat\textsc{hmac}_\rho(1)\concat\cdots$ is
+used to drive a Fisher--Yates shuffle in which every index $j\le i$ is drawn by
+rejection sampling, so that no modulo bias is introduced. The digit $d_t$ is then
+transmitted as image $c_{\sigma_k(d_t)}$, and at the receiver
+$\hat d_t=\sigma_k^{-1}(\hat s_t)$ is applied before inverse coding.
+
+Three properties are obtained. (i)~Because $\sigma_k$ is a bijection, losslessness
+and the within-block distinctness of permutation coding are preserved. (ii)~The
+ordering adds an $N!$ factor to the keyspace; for $N=40$, $\log_2 40!\approx159.2$
+bits. (iii)~When no key is supplied, $\sigma$ is the identity, so key-less encodings
+are unchanged. The complete procedure is listed in Algorithm~\ref{alg:keyed}.
+
+The ordering is intended to complement encryption, not to replace it. On its own,
+$\sigma_k$ is a fixed substitution over $N$ symbols and could, in principle, be
+attacked by frequency analysis if plaintext digits were sent; in LG-CISH, however,
+the digits are produced from AES-256 ciphertext, so they are close to uniform and no
+digit statistics are exposed. Because $\rho$ is computed under its own domain label,
+the ordering and the cipher use independent derived values, and knowledge of
+$\sigma_k$ gives no information about the AES key.
+
+\begin{algorithm}[t]
+\caption{Keyed encoding and decoding in LG-CISH}\label{alg:keyed}
+\begin{pseudo}
+  \item \kw{Encode}$(m,\mathcal{C},k)$: $f\gets$ framing of $m$ by \eqref{eq:wrap}
+  \item $d\gets$ \eqref{eq:basen} or whitened \eqref{eq:lehmer} applied to $v$
+  \item $\sigma\gets\textsc{Shuffle}(\textsc{hmac}_k(\cdot))$ \hfill{\scriptsize keyed ordering}
+  \item \kw{return} $(c_{\sigma(d_1)},\dots,c_{\sigma(d_L)})$
+  \item \kw{Decode}$(\tilde y_{1:L},\mathcal{C},k)$:
+  \item \Ind \kw{for} $t=1..L$: $\hat s_t\gets\arg\max_i s(e(\tilde y_t),e(c_i))$
+  \item \Ind $\hat d_t\gets\sigma^{-1}(\hat s_t)$; $\hat v\gets$ inverse coding of $\hat d$
+  \item \Ind \kw{if} CRC of $\textsc{aes}^{-1}_k(\hat f)$ fails \kw{then reject}
+  \item \Ind \kw{return} $\textsc{unzip}(p_0)$
+\end{pseudo}
+\end{algorithm}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.62\textwidth]{fig_example_sentence.png}
+\caption{Worked example: the sentence ``Meet me at the old harbour at midnight.''
+is carried by $74$ unmodified images (the first $15$ are shown with their codebook
+indices). The message is held by the identity and the order of the images, not by
+their pixels.}
+\label{fig:example}
+\end{figure*}
+
+\subsection{Plausibility Aliases and Failure Handling}
+Optionally, each slot is given a few interchangeable images. Candidates are proposed
+offline, either retrieved or synthesised, and each is shown together with the
+anchor image to a vision-capable language model, which is asked whether both depict
+the same subject; only candidates above a fixed threshold are kept. All aliases of a
+slot decode to that slot, so the alias that best suits the running sequence can be
+chosen freely, at no per-message cost and without any effect on recovery. When the
+channel is harsher than the codebook was provisioned for, one or more margins in
+\eqref{eq:margin} become negative; the recovered indices then fail the CRC check,
+and the message is rejected rather than misread, so retransmission can be
+requested.
+
+\textbf{Proposition (losslessness).} If $\gamma_t>0$ for all $t$, then
+$\textsc{Decode}(\textsc{Encode}(m))=m$ exactly, since every stage
+(framing, coding, keyed ordering, and image lookup) is a bijection or is verified
+by the CRC. Encoding costs $O(L)$ big-integer operations, and decoding is dominated
+by $L$ CLIP forward passes and an $L\times N$ similarity product.
+
+% ===================================================================
+\section{Experimental Results}
+% ===================================================================
+\subsection{Setup}
+The codebook was pooled from three uncompressed public suites, UCID~\cite{ucid}
+($\sim$1338 colour images), Kodak~\cite{kodak} (24 reference photographs), and
+USC-SIPI~\cite{uscsipi} (miscellaneous test images), so that results remain
+reproducible and free of earlier compression artefacts. The images were normalised to $512\times512$, and
+pruned at $\tau=0.85$, which left $N=40$ images ($5.322$ bits per image). The
+pairwise CLIP similarity ranged from $0.305$ to $0.827$ (mean $0.513$), which gives a
+separation margin of $0.173$. CLIP ViT-B/32 ($d=512$) was used on an RTX~3050 GPU.
+Symbol and bit error rates were computed as
+$\mathrm{SER}=\frac1L\sum_t\mathbb{1}[\hat d_t\ne d_t]$ and
+$\mathrm{BER}=\frac1B\sum_b\mathbb{1}[\hat p_b\ne p_b]$, and a message was counted as
+recovered only when it matched exactly. The codebook and code are publicly
+available~\cite{lgcishdata}, and the worked example of Fig.~\ref{fig:example} shows
+the sentence ``Meet me at the old harbour at midnight.'' carried by $74$ images.
+
+\subsection{Imperceptibility and Capacity}
+Because the transmitted images are bit-identical to the codebook images,
+$\mathrm{MSE}=0$, so $\mathrm{PSNR}=\infty$ and $\mathrm{SSIM}=1$~\cite{ssim} are
+obtained by construction, whereas LSB reaches about $51$~dB and transform methods
+$38$--$44$~dB. The price is capacity: $5.322$ bits over a $512\times512$ image
+corresponds to about $2\times10^{-5}$ bits per pixel. Permutation coding carries
+$5.187$, $5.008$, and $3.979$ bits per image for $B=8$, $16$, and $40$, against
+$5.322$ for base-$N$, so small blocks keep most of the capacity while removing
+repetitions.
+
+\subsection{Robustness}
+Forty messages were transmitted under each of twenty-one channel attacks
+(Table~\ref{tab:robust}). Exact recovery was obtained for every attack except a
+$10\%$ downscale, for which accuracy fell to $12.5\%$; the mean margin decreased
+gracefully from $0.302$ without attack to $0.196$ under a $60\%$ crop and stayed
+positive for every other attack, so a clear safety band was retained. As shown in Fig.~\ref{fig:jpeg}, accuracy remained at
+$100\%$ across JPEG qualities at which LSB and DCT embedding fell to the
+random-guess level.
+
+\begin{table}[t]
+\centering
+\caption{Exact recovery under channel attacks (40 messages each).}\label{tab:robust}
+\begin{tabular}{@{}llcc@{}}
+\toprule
+Attack & Settings & Acc.\ (\%) & Min.\ $\bar\gamma$ \\
+\midrule
+None & -- & 100 & 0.302 \\
+JPEG & $Q=90,70,50,30,20$ & 100 & 0.270 \\
+Gaussian noise & $\sigma=5,10,20,30$ & 100 & 0.260 \\
+Salt \& pepper & $0.01,0.05,0.10$ & 100 & 0.214 \\
+Resize & $50\%,25\%$ & 100 & 0.246 \\
+Resize & $10\%$ & 12.5 & 0.125 \\
+Centre crop & $95\%,90\%,85\%,60\%$ & 100 & 0.196 \\
+PNG$\to$WebP & $Q=80$ & 100 & 0.295 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.76\linewidth]{fig_4_7_robustness_jpeg.png}
+\caption{Accuracy against JPEG quality: semantic hashing compared with LSB and DCT
+embedding.}
+\label{fig:jpeg}
+\end{figure}
+
+\subsection{Comparison, Ablation, and Significance}
+Table~\ref{tab:compare} places LG-CISH beside embedding and coverless baselines;
+only LG-CISH combines zero distortion, full JPEG-50 robustness, and chance-level
+detection. In the ablation (Table~\ref{tab:ablation}), the perceptual-hash matcher
+decoded JPEG-50 perfectly but failed completely under a $65\%$ crop, where CLIP
+remained exact; removing compression raised the mean sequence length from $134.4$ to
+$182.2$ images, and fixed 5-bit chunks required $143.0$. Across a paired sweep of
+seven crop strengths, CLIP outperformed perceptual hashing significantly (Wilcoxon
+$W=28$, $p=7.8\times10^{-3}$). Over $50$ clean trials (Table~\ref{tab:stats}), accuracy was exact in every trial,
+precision, recall, and $F_1$ of the index matcher were all $100\%$, and a one-way
+ANOVA showed no effect of message length on the margin ($F=1.99$, $p=0.15$).
+
+\begin{table}[t]
+\centering
+\caption{Clean-channel statistics over 50 trials.}\label{tab:stats}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Metric & Mean $\pm$ std & 95\% CI \\
+\midrule
+Accuracy (\%) & $100.00\pm0.00$ & $[100.00,100.00]$ \\
+BER & $0\pm0$ & $[0,0]$ \\
+CLIP margin & $0.3020\pm0.0059$ & $[0.3003,0.3037]$ \\
+Images per message & $181.2\pm44.5$ & $[168.5,194.0]$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Comparison with baselines. Bracketed values are taken from the
+literature.}\label{tab:compare}
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Method & Capacity & JPEG50 & Detect. & PSNR \\
+ & & acc.\ (\%) & (\%) & (dB) \\
+\midrule
+LSB & 786{,}432 b & 51.4 & 98 & 51.1 \\
+DCT-LSB & $\sim$4096 b & 42.1 & [70--90] & 38--42 \\
+DWT--DCT & $\sim$4096 b & [85] & [60--80] & 40--44 \\
+Adaptive placement & high & [55] & [80--95] & [45--52] \\
+Coverless retrieval & low & [95] & [$\sim$50] & $\infty$ \\
+\textbf{LG-CISH} & 5.322 b/img & \textbf{100} & \textbf{48} & $\infty$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Ablation: accuracy (\%) and mean images per message.}\label{tab:ablation}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Variant & Clean & JPEG50 & Crop65 & Images \\
+\midrule
+Full LG-CISH & 100 & 100 & \textbf{100} & 134.4 \\
+pHash instead of CLIP & 100 & 100 & \textbf{0} & 134.4 \\
+No compression & 100 & 100 & 100 & 182.2 \\
+Fixed 5-bit chunks & 100 & 100 & 100 & 143.0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Steganalysis Resistance}
+A chi-square detector~\cite{westfeld1999} over histogram pairs,
+$\chi^2=\sum_k(h_{2k}-\bar h_k)^2/\bar h_k$ with
+$\bar h_k=(h_{2k}+h_{2k+1})/2$, was applied to natural covers and to the outputs of
+each method. LSB was detected with $97.5\%$ accuracy, whereas LG-CISH was detected
+with $47.5\%$ accuracy and a $0\%$ true-positive rate, i.e.\ at chance level, as
+predicted by \eqref{eq:coverless}. The same argument applies to learned detectors,
+since cover and ``stego'' samples are drawn from one distribution. Cover
+plausibility, scored by a vision-LLM judge on a $0$--$1$ scale, was governed by the
+codebook theme ($0.12\pm0.04$ for the diverse benchmark set against $0.88\pm0.07$ for
+a themed set) rather than by the coding mode.
+
+\subsection{Evaluation of the Keyed Ordering}
+The keyed ordering was evaluated with a fresh random 256-bit key for every message
+(Table~\ref{tab:keyed}). Exact recovery remained at $100\%$ under all seven
+representative attacks for both base-$N$ and permutation ($B=8$) coding, which
+confirms that the relabelling does not affect robustness. In $500$ trials, every
+decoding attempt with a wrong key was rejected by the CRC. An adversary holding the
+codebook but not the key, who reads each image through the identity assignment,
+recovered only $2.54\%$ of the coded digits, which matches the chance level $1/N$.
+When the same digits were sent under two different keys, $97.51\%$ of the
+transmitted images changed (expected $1-1/N=97.5\%$). Deriving $\sigma_k$ took about
+$22~\mu$s per key, which is negligible beside CLIP inference. The combined keyspace
+is $40!\cdot2^{256}\approx2^{415}$, and a $500$-trial tamper test confirmed that all
+injected bit flips were caught by the CRC.
+
+\begin{table}[t]
+\centering
+\caption{Keyed codebook ordering (random key per message).}\label{tab:keyed}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Attack (40 messages) & Base-$N$ (\%) & Perm.\ $B=8$ (\%) \\
+\midrule
+None / JPEG 50 / JPEG 20 & 100 & 100 \\
+Gaussian $\sigma=20$ & 100 & 100 \\
+Resize 25\% / Crop 60\% & 100 & 100 \\
+PNG$\to$WebP 80 & 100 & 100 \\
+\midrule
+\multicolumn{2}{@{}l}{Wrong-key rejection (500 trials)} & 100\% \\
+\multicolumn{2}{@{}l}{Digits read without key (chance 2.50\%)} & 2.54\% \\
+\multicolumn{2}{@{}l}{Images changed by a new key} & 97.51\% \\
+\multicolumn{2}{@{}l}{Keyspace $N!\cdot2^{256}$} & $\approx2^{415}$ \\
+\multicolumn{2}{@{}l}{Ordering derivation time} & 22.5 $\mu$s \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Discussion}
+The low per-pixel rate is the main limitation and is inherent to the coverless
+paradigm: capacity is bounded by $\log_2N$ per image and grows only through a larger
+codebook, so the scheme suits short covert messages rather than bulk transfer
+(Fig.~\ref{fig:example}). Plausibility is governed by the codebook theme and is
+treated as a deployment choice, and the security of the keyed ordering rests on the
+key rather than on the codebook, in line with Kerckhoffs' principle.
+
+% ===================================================================
+\section{Conclusion}
+% ===================================================================
+A lossless coverless steganographic scheme, LG-CISH, was presented in which a
+message is carried by the identity and the order of unmodified natural images.
+Recovery was based on CLIP semantic nearest-neighbour matching, the payload was
+coded in radix $N$ or by whitened Lehmer permutations, and a key-derived ordering
+of the codebook was introduced so that disclosure of the codebook does not reveal
+the digit-to-image assignment. Bit-exact recovery was achieved under twenty of
+twenty-one attacks, detection remained at chance level, CLIP was found significantly
+more robust than perceptual hashing, and the keyed ordering rejected every wrong key
+at negligible cost. In future work, the codebook will be scaled to $10^3$--$10^4$
+images, a dedicated study against learned steganalysers will be carried out, and the
+approach will be extended to video and audio channels.
+
+\begin{thebibliography}{99}
+\footnotesize
+
+\bibitem{provos2003}
+N. Provos and P. Honeyman, ``Hide and seek: An introduction to steganography,''
+\emph{IEEE Security \& Privacy}, vol.~1, no.~3, pp.~32--44, 2003.
+
+\bibitem{simmons}
+G. J. Simmons, ``The prisoners' problem and the subliminal channel,'' in
+\emph{Advances in Cryptology (CRYPTO '83)}, Springer, 1984, pp.~51--67.
+
+\bibitem{cachin}
+C. Cachin, ``An information-theoretic model for steganography,'' in
+\emph{Information Hiding (IH '98)}, LNCS 1525, 1998, pp.~306--318.
+
+\bibitem{kerSqrt}
+A. D. Ker, T. Pevn\'y, J. Kodovsk\'y, and J. Fridrich, ``The square root law of
+steganographic capacity,'' in \emph{Proc. 10th ACM Workshop Multimedia and
+Security}, 2008, pp.~107--116.
+
+\bibitem{xu2016}
+G. Xu, H.-Z. Wu, and Y.-Q. Shi, ``Structural design of convolutional neural networks
+for steganalysis,'' \emph{IEEE Signal Process. Lett.}, vol.~23, no.~5,
+pp.~708--712, 2016.
+
+\bibitem{boroumand2019}
+M. Boroumand, M. Chen, and J. Fridrich, ``Deep residual network for steganalysis of
+digital images,'' \emph{IEEE Trans. Inf. Forensics Security}, vol.~14, no.~5,
+pp.~1181--1193, 2019.
+
+\bibitem{zhou2015}
+Z. Zhou, H. Sun, R. Harit, X. Chen, and X. Sun, ``Coverless image steganography
+without embedding,'' in \emph{Proc. ICCCS}, LNCS 9483, 2015, pp.~123--132.
+
+\bibitem{qin}
+J. Qin, Y. Luo, X. Xiang, Y. Tan, and H. Huang, ``Coverless image steganography: A
+survey,'' \emph{IEEE Access}, vol.~7, pp.~171372--171394, 2019.
+
+\bibitem{radford2021}
+A. Radford, J. W. Kim, C. Hallacy, \emph{et al.}, ``Learning transferable visual
+models from natural language supervision,'' in \emph{Proc. ICML}, PMLR 139, 2021,
+pp.~8748--8763.
+
+\bibitem{chan2004}
+C.-K. Chan and L. M. Cheng, ``Hiding data in images by simple LSB substitution,''
+\emph{Pattern Recognit.}, vol.~37, no.~3, pp.~469--474, 2004.
+
+\bibitem{subramanian}
+N. Subramanian, O. Elharrouss, S. Al-Maadeed, and A. Bouridane, ``Image
+steganography: A review of the recent advances,'' \emph{IEEE Access}, vol.~9,
+pp.~23409--23423, 2021.
+
+\bibitem{westfeld2001f5}
+A. Westfeld, ``F5---A steganographic algorithm,'' in \emph{Information Hiding
+(IH 2001)}, LNCS 2137, 2001, pp.~289--302.
+
+\bibitem{kadhim}
+I. J. Kadhim, P. Premaratne, P. J. Vial, and B. Halloran, ``Comprehensive survey of
+image steganography: Techniques, evaluations, and trends in future research,''
+\emph{Neurocomputing}, vol.~335, pp.~299--326, 2019.
+
+\bibitem{mandal}
+P. C. Mandal, I. Mukherjee, and B. N. Chatterji, ``Digital image steganography: A
+literature survey,'' \emph{Inf. Sci.}, vol.~609, pp.~1451--1488, 2022.
+
+\bibitem{westfeld1999}
+A. Westfeld and A. Pfitzmann, ``Attacks on steganographic systems,'' in
+\emph{Information Hiding (IH '99)}, LNCS 1768, 2000, pp.~61--76.
+
+\bibitem{fridrich2001}
+J. Fridrich, M. Goljan, and R. Du, ``Detecting LSB steganography in color and
+gray-scale images,'' \emph{IEEE MultiMedia}, vol.~8, no.~4, pp.~22--28, 2001.
+
+\bibitem{kombrink}
+M. H. Kombrink, Z. J. M. H. Geradts, and M. Worring, ``Image steganography
+approaches and their detection strategies: A survey,'' \emph{ACM Comput. Surv.},
+vol.~57, no.~2, art.~33, 2024.
+
+\bibitem{kheddar}
+H. Kheddar, M. Hemis, Y. Himeur, D. Meg\'ias, and A. Amira, ``Deep learning for
+steganalysis of diverse data types: A review of methods, taxonomy, challenges and
+future directions,'' \emph{Neurocomputing}, vol.~581, art.~127528, 2024.
+
+\bibitem{apau}
+R. Apau, M. Asante, F. Twum, J. B. Hayfron-Acquah, and K. O. Peasah, ``Image
+steganography techniques for resisting statistical steganalysis attacks: A
+systematic literature review,'' \emph{PLOS ONE}, vol.~19, no.~9, art.~e0308807, 2024.
+
+\bibitem{baluja2017}
+S. Baluja, ``Hiding images in plain sight: Deep steganography,'' in \emph{Proc.
+NeurIPS}, 2017, pp.~2069--2079.
+
+\bibitem{tancik2020}
+M. Tancik, B. Mildenhall, and R. Ng, ``StegaStamp: Invisible hyperlinks in physical
+photographs,'' in \emph{Proc. IEEE/CVF CVPR}, 2020, pp.~2117--2126.
+
+\bibitem{dlSurvey2024}
+B. Song, P. Wei, S. Wu, Y. Lin, and W. Zhou, ``A survey on deep-learning-based image
+steganography,'' \emph{Expert Syst. Appl.}, vol.~254, art.~124390, 2024.
+
+\bibitem{mengReview}
+L. Meng, X. Jiang, and T. Sun, ``A review of coverless steganography,''
+\emph{Neurocomputing}, vol.~566, art.~126945, 2024.
+
+\bibitem{coverlessSurvey2024}
+X. Xiang, Y. Tan, J. Qin, and Y. Tan, ``Advancements and challenges in coverless
+image steganography: A survey,'' \emph{Signal Process.}, vol.~228, 2024.
+
+\bibitem{neglected2022}
+L. Zou, J. Li, W. Wan, Q. M. J. Wu, and J. Sun, ``Robust coverless image
+steganography based on neglected coverless image dataset construction,'' \emph{IEEE
+Trans. Multimedia}, vol.~25, pp.~5552--5564, 2023.
+
+\bibitem{end2endHash2023}
+L. Meng, X. Jiang, Z. Zhang, Z. Li, and T. Sun, ``A robust coverless image
+steganography based on an end-to-end hash generation model,'' \emph{IEEE Trans.
+Circuits Syst. Video Technol.}, vol.~33, no.~7, pp.~3542--3558, 2023.
+
+\bibitem{surf2024}
+F. Li, C. Liu, Z. Dong, Z. Sun, and W. Qian, ``A robust coverless image steganography
+algorithm based on image retrieval with SURF features,'' \emph{Secur. Commun.
+Netw.}, art.~5034640, 2024.
+
+\bibitem{restoration2024}
+L. Meng, F. Li, X. Jiang, and Q. Xu, ``A universal framework for improving the
+robustness of coverless image steganography based on image restoration,'' \emph{IEEE
+Trans. Circuits Syst. Video Technol.}, vol.~35, no.~1, pp.~922--937, 2025.
+
+\bibitem{imageMapping2024}
+Q. Zhang and F. Huang, ``Robust generative steganography based on image mapping,''
+\emph{IEEE Trans. Circuits Syst. Video Technol.}, vol.~34, no.~12,
+pp.~13543--13555, 2024.
+
+\bibitem{diffstega2024}
+Y. Yang \emph{et al.}, ``DiffStega: Towards universal training-free coverless image
+steganography with diffusion models,'' in \emph{Proc. IJCAI}, 2024.
+
+\bibitem{huJSPSH}
+Z. Hu, Y.-M. Cheung, M. Li, W. Lan, D. Zhang, and Q. Liu, ``Joint semantic preserving
+sparse hashing for cross-modal retrieval,'' \emph{IEEE Trans. Circuits Syst. Video
+Technol.}, vol.~34, no.~4, pp.~2989--3002, 2024.
+
+\bibitem{liSPHCG}
+X. Li, J. Yu, J. Cheng, Z. Li, and C. Bian, ``Semantic preservation-based hash code
+generation for fine-grained image retrieval,'' \emph{Expert Syst. Appl.}, vol.~271,
+art.~126668, 2025.
+
+\bibitem{aes}
+J. Daemen and V. Rijmen, \emph{The Design of Rijndael: The Advanced Encryption
+Standard (AES)}, 2nd ed. Springer, 2020.
+
+\bibitem{ucid}
+G. Schaefer and M. Stich, ``UCID: An uncompressed color image database,'' in
+\emph{Proc. SPIE 5307}, 2003, pp.~472--480.
+
+\bibitem{kodak}
+R. Franzen, ``Kodak lossless true color image suite (PhotoCD PCD0992),'' Eastman
+Kodak Company, 1999.
+
+\bibitem{uscsipi}
+A. G. Weber, ``The USC-SIPI image database,'' Signal and Image Processing Institute,
+Univ. of Southern California, Tech. Rep., 1997.
+
+\bibitem{ssim}
+Z. Wang, A. C. Bovik, H. R. Sheikh, and E. P. Simoncelli, ``Image quality
+assessment: From error visibility to structural similarity,'' \emph{IEEE Trans.
+Image Process.}, vol.~13, no.~4, pp.~600--612, 2004.
+
+\bibitem{lgcishdata}
+A. Bhattacharya, S. Dutta, S. Biswas, P. Sarkar, and H. Raj, ``LG-CISH: code and
+40-image codebook for coverless image steganography,'' GitHub, 2026. [Online].
+Available: https://github.com/Circuit-Overtime/LG-CISH
+
+\end{thebibliography}
+
+\end{document}

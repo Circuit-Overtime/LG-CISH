@@ -1,0 +1,39 @@
+{
+  "n": 40,
+  "robustness": {
+    "No attack (baseline)": {
+      "baseN": 100.0,
+      "perm8": 100.0
+    },
+    "JPEG 50%": {
+      "baseN": 100.0,
+      "perm8": 100.0
+    },
+    "JPEG 20%": {
+      "baseN": 100.0,
+      "perm8": 100.0
+    },
+    "Gaussian σ=20": {
+      "baseN": 100.0,
+      "perm8": 100.0
+    },
+    "Resize 25%": {
+      "baseN": 100.0,
+      "perm8": 100.0
+    },
+    "Crop 60%": {
+      "baseN": 100.0,
+      "perm8": 100.0
+    },
+    "PNG→WebP 80": {
+      "baseN": 100.0,
+      "perm8": 100.0
+    }
+  },
+  "wrong_key_rejection_pct": 100.0,
+  "keyless_digit_agreement_pct": 2.5382136055086195,
+  "keyless_message_recovery_pct": 0.0,
+  "key_sensitivity_pct": 97.50817990916639,
+  "trials": 500,
+  "derive_us": 22.473596000054386
+}
