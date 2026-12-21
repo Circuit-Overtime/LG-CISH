@@ -1,11 +1,5 @@
-% ===================================================================
-%  LG-CISH -- IEEE two-column conference version (A4).
-%  Build: latexmk -pdf lgcish_ieee.tex
-%  Figures are read from figures/ (self-contained folder).
-% ===================================================================
 \documentclass[conference,a4paper]{IEEEtran}
 \IEEEoverridecommandlockouts
-% force a line break between rows of author blocks (3 authors per row)
 \makeatletter
 \newcommand{\linebreakand}{%
   \end{@IEEEauthorhalign}\hfill\mbox{}\par
@@ -330,7 +324,9 @@ The message is compressed, tagged, and optionally encrypted as
 where AES-256 is used in CBC mode, $c_i=E_\kappa(t_i\oplus c_{i-1})$ with a random
 16-byte IV $c_0$, so that equal plaintext blocks are not mapped to equal ciphertext
 blocks~\cite{aes}. Compression is applied first because ciphertext is
-incompressible, and the CRC is verified at the receiver, so that a corrupted or
+incompressible; it shortens typical messages, although for very short texts the
+zlib header can outweigh the saving, so it may be disabled per message as a shared
+protocol flag. The CRC is verified at the receiver, so that a corrupted or
 wrongly keyed sequence is rejected instead of being silently misread; an undetected
 error occurs with probability $2^{-32}$.
 
@@ -344,8 +340,8 @@ leading zeros survive, $v=\textsc{int}(\mathtt{0x01}\concat f)$.
   \label{eq:basen}
 \end{equation}
 which attains \eqref{eq:cap} but allows an image to recur. For example, with
-$N=40$ the integer $v=10^6$ is written as $9\cdot40^3+12\cdot40^2+20\cdot40+0$, so
-the digits $(9,12,20,0)$ are produced, and $v$ is rebuilt exactly from them at the
+$N=40$ the integer $v=10^6$ is written as $15\cdot40^3+25\cdot40^2+0\cdot40+0$, so
+the digits $(15,25,0,0)$ are produced, and $v$ is rebuilt exactly from them at the
 receiver.
 
 \emph{Lehmer-permutation coding.} To forbid repetitions inside a block, $v$ is
@@ -373,7 +369,7 @@ obtains the codebook can read every digit. In LG-CISH a secret permutation
 $\sigma_k$ of $\{0,\dots,N-1\}$ is derived from the shared key $k$. A seed is first
 computed under a separate domain label,
 \begin{equation}
-  \rho=\textsc{hmac}_{k}\!\left(\text{``LG-CISH-codebook-order''}\concat N\right),
+  \rho=\textsc{hmac}_{k}\!\left(\text{``LG-CISH-codebook-order-v1''}\concat N\right),
   \label{eq:seed}
 \end{equation}
 and a byte stream $\textsc{hmac}_\rho(0)\concat\textsc{hmac}_\rho(1)\concat\cdots$ is
@@ -455,8 +451,8 @@ the sentence ``Meet me at the old harbour at midnight.'' carried by $74$ images.
 \subsection{Imperceptibility and Capacity}
 Because the transmitted images are bit-identical to the codebook images,
 $\mathrm{MSE}=0$, so $\mathrm{PSNR}=\infty$ and $\mathrm{SSIM}=1$~\cite{ssim} are
-obtained by construction, whereas LSB reaches about $51$~dB and transform methods
-$38$--$44$~dB. The price is capacity: $5.322$ bits over a $512\times512$ image
+obtained by construction, whereas $51.14$~dB was measured for full-capacity LSB and
+$41.73\pm0.20$~dB for DCT-LSB at $4096$ bits over the $40$ codebook images. The price is capacity: $5.322$ bits over a $512\times512$ image
 corresponds to about $2\times10^{-5}$ bits per pixel. Permutation coding carries
 $5.187$, $5.008$, and $3.979$ bits per image for $B=8$, $16$, and $40$, against
 $5.322$ for base-$N$, so small blocks keep most of the capacity while removing
@@ -499,12 +495,15 @@ embedding.}
 \end{figure}
 
 \subsection{Comparison, Ablation, and Significance}
-Table~\ref{tab:compare} places LG-CISH beside embedding and coverless baselines;
-only LG-CISH combines zero distortion, full JPEG-50 robustness, and chance-level
-detection. In the ablation (Table~\ref{tab:ablation}), the perceptual-hash matcher
+Table~\ref{tab:compare} compares LG-CISH with two embedding baselines that were
+implemented and measured under identical conditions on the same $40$ images; only
+LG-CISH combines zero distortion, full JPEG-50 robustness, and chance-level
+detection. Earlier coverless schemes were not compared numerically, because their
+codebooks and attack settings differ. In the ablation (Table~\ref{tab:ablation}), the perceptual-hash matcher
 decoded JPEG-50 perfectly but failed completely under a $65\%$ crop, where CLIP
 remained exact; removing compression raised the mean sequence length from $134.4$ to
-$182.2$ images, and fixed 5-bit chunks required $143.0$. Across a paired sweep of
+$182.2$ images (for the short sentence of Fig.~\ref{fig:example}, however, $74$
+images were needed with compression and $65$ without), and fixed 5-bit chunks required $143.0$. Across a paired sweep of
 seven crop strengths, CLIP outperformed perceptual hashing significantly (Wilcoxon
 $W=28$, $p=7.8\times10^{-3}$). Over $50$ clean trials (Table~\ref{tab:stats}), accuracy was exact in every trial,
 precision, recall, and $F_1$ of the index matcher were all $100\%$, and a one-way
@@ -528,20 +527,16 @@ Images per message & $181.2\pm44.5$ & $[168.5,194.0]$ \\
 
 \begin{table}[t]
 \centering
-\caption{Comparison with baselines. Bracketed values are taken from the
-literature.}\label{tab:compare}
+\caption{Comparison with measured baselines on the same 40 images.}\label{tab:compare}
 \setlength{\tabcolsep}{3.5pt}
 \begin{tabular}{@{}lcccc@{}}
 \toprule
-Method & Capacity & JPEG50 & Detect. & PSNR \\
+Method & Capacity & JPEG50 & $\chi^2$ det. & PSNR \\
  & & acc.\ (\%) & (\%) & (dB) \\
 \midrule
-LSB & 786{,}432 b & 51.4 & 98 & 51.1 \\
-DCT-LSB & $\sim$4096 b & 42.1 & [70--90] & 38--42 \\
-DWT--DCT & $\sim$4096 b & [85] & [60--80] & 40--44 \\
-Adaptive placement & high & [55] & [80--95] & [45--52] \\
-Coverless retrieval & low & [95] & [$\sim$50] & $\infty$ \\
-\textbf{LG-CISH} & 5.322 b/img & \textbf{100} & \textbf{48} & $\infty$ \\
+LSB & 786{,}432 b & 51.4 & 97.5 & 51.14 \\
+DCT-LSB & 4096 b & 42.1 & 47.5 & 41.73 \\
+\textbf{LG-CISH} & 5.322 b/img & \textbf{100} & \textbf{47.5} & $\infty$ \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -568,7 +563,11 @@ $\chi^2=\sum_k(h_{2k}-\bar h_k)^2/\bar h_k$ with
 $\bar h_k=(h_{2k}+h_{2k+1})/2$, was applied to natural covers and to the outputs of
 each method. LSB was detected with $97.5\%$ accuracy, whereas LG-CISH was detected
 with $47.5\%$ accuracy and a $0\%$ true-positive rate, i.e.\ at chance level, as
-predicted by \eqref{eq:coverless}. The same argument applies to learned detectors,
+predicted by \eqref{eq:coverless}. DCT-LSB was also missed ($47.5\%$), because the
+chi-square test examines pixel-value pairs while DCT-LSB alters frequency
+coefficients and is targeted instead by dedicated
+detectors~\cite{kombrink,kheddar}; DCT-LSB thus escapes this detector only, whereas
+LG-CISH cannot be separated from natural images by any detector. The same argument applies to learned detectors,
 since cover and ``stego'' samples are drawn from one distribution. Cover
 plausibility, scored by a vision-LLM judge on a $0$--$1$ scale, was governed by the
 codebook theme ($0.12\pm0.04$ for the diverse benchmark set against $0.88\pm0.07$ for

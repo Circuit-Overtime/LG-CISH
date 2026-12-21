@@ -1095,10 +1095,10 @@ and digit $d_t$ selects image $c_{d_t}$. Because \Eqn{eq:basenmethod} is a
 bijection, decoding simply reads the digits back; this channel attains the ceiling
 of \Eqn{eq:capimg}, at the cost of allowing an image to repeat. As a small
 illustration, suppose $N=40$ and the integer to be sent is $v=1\,000\,000$. Repeated
-division by $40$ gives the digits $(9,12,20,0)$, since
-$1\,000\,000 = 9\cdot40^{3} + 12\cdot40^{2} + 20\cdot40 + 0$, so the four images
-$c_9,c_{12},c_{20},c_0$ are emitted. The receiver, having recovered those indices,
-re-forms $9\cdot40^{3}+12\cdot40^{2}+20\cdot40+0=1\,000\,000$ and thereby recovers
+division by $40$ gives the digits $(15,25,0,0)$, since
+$1\,000\,000 = 15\cdot40^{3} + 25\cdot40^{2} + 0\cdot40 + 0$, so the four images
+$c_{15},c_{25},c_0,c_0$ are emitted. The receiver, having recovered those indices,
+re-forms $15\cdot40^{3}+25\cdot40^{2}+0\cdot40+0=1\,000\,000$ and thereby recovers
 $v$ exactly.
 
 \paragraph{Channel~2: Lehmer-permutation coding.}
