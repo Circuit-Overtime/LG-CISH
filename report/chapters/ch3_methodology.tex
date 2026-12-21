@@ -116,7 +116,9 @@ of \Eqn{eq:nnintro} returns the correct index for every codebook image.
 \subsection{Cryptographic framing}\label{sec:crypto}
 Before any image is chosen, the message is wrapped in a thin layer that provides
 compression, integrity, and confidentiality. The message is first losslessly
-compressed with \textsc{zlib}, which shortens the sequence; a $32$-bit CRC is then
+compressed with \textsc{zlib}, which shortens typical messages (for very short texts
+the zlib header can outweigh the saving, so compression may be disabled per message
+as a shared protocol flag); a $32$-bit CRC is then
 appended for integrity; and the result is optionally encrypted with AES-256-CBC~\cite{aes}
 under a $256$-bit key $\kappa$, with a random $16$-byte initialisation vector
 prepended to the ciphertext. Writing these operations explicitly, the framed

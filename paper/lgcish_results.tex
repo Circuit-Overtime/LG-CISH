@@ -152,8 +152,9 @@ the transmitted object $Y$,
 Equation~\eqref{eq:psnr_res} gives the two distortion measures used in the
 evaluation; a larger PSNR and an SSIM nearer one indicate less distortion. For every
 embedding method some pixels are altered, so $\mathrm{MSE}>0$ and the PSNR is
-finite; least-significant-bit substitution attains roughly $51$\,dB and
-transform-domain methods roughly $38$--$44$\,dB. The proposed scheme, by contrast,
+finite; over the $40$ codebook images, full-capacity least-significant-bit
+substitution was measured at $51.14$\,dB and DCT-domain LSB embedding of $4096$ bits
+at $41.73\pm0.20$\,dB. The proposed scheme, by contrast,
 \emph{never modifies a pixel}: the transmitted images are bit-identical to the
 codebook images, so $\mathrm{MSE}=0$, giving
 \begin{equation}
@@ -243,9 +244,8 @@ payload (and hence the number of images) grows.
 \toprule
 Method & Capacity & Pixel distortion & PSNR (dB) \\
 \midrule
-LSB        & $\approx$3 bits/pixel     & Yes (high)     & 51.1 \\
-DCT-LSB    & $\approx$0.016 bits/pixel & Yes (moderate) & 38--42 \\
-DWT--DCT   & $\approx$0.015 bits/pixel & Yes (low)      & 40--44 \\
+LSB        & $\approx$3 bits/pixel     & Yes (high)     & 51.14 \\
+DCT-LSB    & $\approx$0.016 bits/pixel & Yes (moderate) & 41.73 \\
 \textbf{Proposed LG-CISH} & $5.322$ bits/image ($\approx2{\times}10^{-5}$ bpp) & \textbf{None (coverless)} & $\infty$ \\
 \bottomrule
 \end{tabular}
@@ -344,30 +344,27 @@ $100\%$ where pixel-domain LSB and DCT collapse toward the random-guess floor.}
 % ===================================================================
 \subsection{Benchmark Comparison}\label{sec:benchmarks}
 % ===================================================================
-LG-CISH is compared against representative embedding families and a coverless
-baseline in Table~\ref{tab:compare}: spatial LSB substitution; DCT-domain LSB;
-DWT--DCT transform-domain embedding; and an adaptive bit-placement variant that
-steers embedding toward busy (high-variance) regions to reduce visibility. The
-comparison spans the three trade-off axes plus detectability. The pixel families
-attain high raw capacity but, being modifications of the cover, incur finite PSNR,
-collapse under JPEG re-compression, and are readily detected; adaptive bit placement
-improves imperceptibility over plain LSB but remains a pixel modification and hence
-detectable. LG-CISH is the only entry that simultaneously achieves zero distortion,
-full JPEG-$50$ robustness, and chance-level detectability.
+LG-CISH is compared in Table~\ref{tab:compare} against two embedding baselines
+that were implemented and measured under identical conditions on the same $40$
+images: spatial LSB substitution and DCT-domain LSB. The comparison spans the three
+trade-off axes plus detectability. Both pixel methods attain a high raw capacity
+but, being modifications of the cover, incur a finite PSNR and collapse under JPEG
+re-compression; LSB is, in addition, readily detected. LG-CISH is the only entry
+that simultaneously achieves zero distortion, full JPEG-$50$ robustness, and
+chance-level detectability. Earlier coverless schemes were not compared
+numerically, because their codebooks, payload definitions, and attack settings
+differ, so their reported figures are not directly comparable.
 
 \begin{table}[H]
 \centering
-\caption{Comparison with classical, transform-domain, adaptive, and coverless baselines. Bracketed values are cited from the literature.}\label{tab:compare}
+\caption{Comparison with baselines measured on the same 40 images.}\label{tab:compare}
 \begin{tabular}{@{}lccccc@{}}
 \toprule
-Method & Capacity & JPEG50 acc.\ (\%) & Detection (\%) & PSNR (dB) \\
+Method & Capacity & JPEG50 acc.\ (\%) & $\chi^2$ detection (\%) & PSNR (dB) \\
 \midrule
-LSB (spatial)          & 786{,}432 bits  & 51.4 & 98 & 51.1 \\
-DCT-LSB                & $\sim$4096 bits & 42.1 & [70--90] & 38--42 \\
-DWT--DCT (transform)   & $\sim$4096 bits & [85] & [60--80] & 40--44 \\
-Adaptive bit placement & $\sim$high      & [55] & [80--95] & [45--52] \\
-Coverless (retrieval)  & low             & [95] & [$\sim$50] & $\infty$ \\
-\textbf{Proposed LG-CISH} & $5.322$ bits/img & \textbf{100.0} & \textbf{48} & $\infty$ \\
+LSB (spatial)          & 786{,}432 bits  & 51.4 & 97.5 & 51.14 \\
+DCT-LSB                & 4096 bits       & 42.1 & 47.5 & 41.73 \\
+\textbf{Proposed LG-CISH} & $5.322$ bits/img & \textbf{100.0} & \textbf{47.5} & $\infty$ \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -456,7 +453,9 @@ the perceptual-hash baseline decode JPEG-$50$ perfectly, but under the harsher
 Crop-$65\%$ attack the semantic matcher holds at $100\%$ while the perceptual hash
 collapses to $0\%$ --- the geometric robustness that motivates the use of CLIP. The
 coding ablations show clear efficiency effects: disabling compression inflates the
-sequence from $134.4$ to $182.2$ images, and fixed-chunk ($\lfloor\log_2 N\rfloor{=}5$-bit)
+sequence from $134.4$ to $182.2$ images on average (for very short texts the zlib
+header can outweigh the saving: the sentence of Figure~\ref{fig:example} needs $74$
+images with compression and $65$ without), and fixed-chunk ($\lfloor\log_2 N\rfloor{=}5$-bit)
 coding needs $143.0$ images versus $134.4$ for base-$N$. Removing the CRC-32 tag
 leaves channel errors undetected. The image-count and matcher effects are summarised
 in Figure~\ref{fig:ablbar}.
@@ -506,6 +505,11 @@ $\chi^2\!\to\!0$ and $P_{\mathrm{emb}}\!\to\!1$. The measured detection rates ar
 reported in Table~\ref{tab:steg} and Figure~\ref{fig:detbar}. As LG-CISH transmits
 \emph{unmodified} natural images, its detection accuracy is $47.5\%$ --- essentially
 chance, with a true-positive rate of $0\%$ --- whereas LSB is detected at $97.5\%$.
+DCT-LSB is also missed ($47.5\%$), because the chi-square test examines pixel-value
+pairs whereas DCT-LSB alters frequency coefficients; transform-domain embedding is
+targeted instead by dedicated detectors~\cite{kombrink,kheddar}. The two cases
+therefore differ in kind: DCT-LSB escapes this particular detector, whereas LG-CISH
+cannot be separated from natural images by any detector.
 Because the transmitted images are bit-identical to natural images, undetectability
 holds \emph{by construction} against any pixel-domain detector, and this argument
 extends to learned convolutional and neural steganalysers such as SRNet and XuNet:
