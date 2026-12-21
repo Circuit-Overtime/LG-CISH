@@ -421,13 +421,8 @@ their pixels.}
 \label{fig:example}
 \end{figure*}
 
-\subsection{Plausibility Aliases and Failure Handling}
-Optionally, each slot is given a few interchangeable images. Candidates are proposed
-offline, either retrieved or synthesised, and each is shown together with the
-anchor image to a vision-capable language model, which is asked whether both depict
-the same subject; only candidates above a fixed threshold are kept. All aliases of a
-slot decode to that slot, so the alias that best suits the running sequence can be
-chosen freely, at no per-message cost and without any effect on recovery. When the
+\subsection{Failure Handling}
+When the
 channel is harsher than the codebook was provisioned for, one or more margins in
 \eqref{eq:margin} become negative; the recovered indices then fail the CRC check,
 and the message is rejected rather than misread, so retransmission can be
